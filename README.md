@@ -1,8 +1,11 @@
 # NavisLabs — organizational intelligence infrastructure
 
-The backend for NavisLabs, an organizational intelligence platform. It is a modular
-monolith: one codebase and one PostgreSQL database, divided into modules whose
-boundaries are checked in CI. NavisLabs Cloud uses [Neon](https://neon.com) PostgreSQL, and
+NavisLabs is open-source infrastructure for making organizational information usable by
+people, software and AI agents. The goal is to give them a shared, permission-aware view of
+what is happening, what is current and what they are allowed to do.
+
+The backend is a modular monolith: one codebase and one PostgreSQL database, divided into
+modules whose boundaries are checked in CI. NavisLabs Cloud uses [Neon](https://neon.com) PostgreSQL, and
 [self-hosting](docs/operations/deployment.md) works with any PostgreSQL 18.
 
 **Current state: developer preview (pre-release) — platform foundation and identity and access management.** The application starts, connects to
@@ -15,6 +18,16 @@ self-hosted server also works [without any login provider](docs/operations/confi
 the [command line](docs/architecture/identity-and-access.md#the-command-line). The same credentials work in the
 [Python SDK and the local MCP server](docs/architecture/clients.md). Signals, Memory, State, Context and Reasoning are not implemented yet. Do not use this
 pre-release with customer data or as a production service.
+
+## What you can build today
+
+- Give humans and AI agents separate identities in the same organization.
+- Build tenant-aware applications using organization membership, roles and credentials.
+- Connect an application through the HTTP API or Python SDK, or an AI tool through the local MCP server.
+
+The next planned layer is **Signals**, the ingestion and provenance foundation for organizational
+information. [See the roadmap](ROADMAP.md) for the proposed scope, later layers and work that
+is not yet available.
 
 ## Quick start
 
@@ -55,6 +68,18 @@ Do not point this setup at a production project or use real customer data.
 
 The source-only developer preview targets people building software or AI agents that need organization and identity infrastructure. It is not a complete organizational intelligence system yet. The current development packages are intentionally not published to a package index.
 Install from the reviewed repository checkout, not from an unrelated package called `navis`.
+
+## Contribute
+
+New contributors can start without a database using the unit and architecture checks.
+
+- [Good first issues](https://github.com/navis-labs/navis/labels/good%20first%20issue)
+- [Help wanted](https://github.com/navis-labs/navis/labels/help%20wanted)
+- [Contribution guide](CONTRIBUTING.md) and [development roadmap](ROADMAP.md)
+- [Security reporting](SECURITY.md) — do not report vulnerabilities in public issues.
+
+We welcome reproducible bug reports, documentation, tests, client examples and thoughtful
+design feedback. Discuss larger architectural changes before starting implementation.
 
 ## Documentation
 
