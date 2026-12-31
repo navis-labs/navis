@@ -13,6 +13,7 @@ import json
 import os
 import random
 import re
+import secrets
 import socket
 import subprocess
 import sys
@@ -28,19 +29,18 @@ from uuid import UUID
 
 import httpx
 import psycopg
+from psycopg import sql
 
 ROOT = Path(__file__).resolve().parents[1]
 DATABASE = "navis_test_benchmark"
-# Only this computer can reach the cluster, and only while the benchmark runs.
-PASSWORD = "benchmark-only"  # noqa: S105
-ROLES: LiteralString = f"""
+ROLES: LiteralString = """
 CREATE ROLE navis_runtime NOLOGIN;
 CREATE ROLE navis_operator NOLOGIN;
-CREATE ROLE navis_api_1 LOGIN PASSWORD '{PASSWORD}';
+CREATE ROLE navis_api_1 LOGIN PASSWORD {password};
 GRANT navis_runtime TO navis_api_1 WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;
-CREATE ROLE navis_migrator LOGIN PASSWORD '{PASSWORD}';
-REVOKE ALL ON DATABASE {DATABASE} FROM PUBLIC;
-GRANT CONNECT ON DATABASE {DATABASE} TO navis_runtime, navis_migrator;
+CREATE ROLE navis_migrator LOGIN PASSWORD {password};
+REVOKE ALL ON DATABASE {database} FROM PUBLIC;
+GRANT CONNECT ON DATABASE {database} TO navis_runtime, navis_migrator;
 ALTER SCHEMA public OWNER TO navis_migrator;
 CREATE EXTENSION pg_stat_statements;
 """
@@ -127,9 +127,19 @@ class Cluster:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
-        password = directory / "password"
-        password.write_text(PASSWORD)
-        self._run("initdb", "-U", "postgres", "-A", "scram-sha-256", "--pwfile", password, "-N")
+        # Fresh credentials for this isolated cluster. Pass the first line via a pipe, not a file.
+        self._password = secrets.token_hex(32)
+        self._run(
+            "initdb",
+            "-U",
+            "postgres",
+            "-A",
+            "scram-sha-256",
+            "--pwfile",
+            "/dev/stdin",
+            "-N",
+            input_text=f"{self._password}\n",
+        )
         options = {
             "port": self.port,
             "listen_addresses": "127.0.0.1",
@@ -142,9 +152,11 @@ class Cluster:
         with (self._data / "postgresql.conf").open("a") as file:
             file.writelines(f"{name} = '{value}'\n" for name, value in options.items())
 
-    def _run(self, command: str, *arguments: str | Path) -> None:
+    def _run(self, command: str, *arguments: str | Path, input_text: str | None = None) -> None:
         subprocess.run(
             [self._binaries / command, "-D", self._data, *arguments],
+            input=input_text,
+            text=True,
             check=True,
             stdout=subprocess.DEVNULL,
         )
@@ -156,7 +168,14 @@ class Cluster:
         self._run("pg_ctl", "-m", "immediate", "stop")
 
     def url(self, login: str, database: str = DATABASE) -> str:
-        return f"postgresql://{login}:{PASSWORD}@127.0.0.1:{self.port}/{database}"
+        return f"postgresql://{login}:{self._password}@127.0.0.1:{self.port}/{database}"
+
+    def create_roles(self, connection: psycopg.Connection) -> None:
+        connection.execute(
+            sql.SQL(ROLES).format(
+                password=sql.Literal(self._password), database=sql.Identifier(DATABASE)
+            )
+        )
 
     def slow_plans(self) -> list[str]:
         return re.findall(
@@ -468,7 +487,7 @@ def main() -> None:
         with psycopg.connect(cluster.url("postgres", "postgres"), autocommit=True) as connection:
             connection.execute(f"CREATE DATABASE {DATABASE}")
         connection = stack.enter_context(psycopg.connect(cluster.url("postgres"), autocommit=True))
-        connection.execute(ROLES)
+        cluster.create_roles(connection)
         migrate(cluster)
         started = time.perf_counter()
         for statement in SEED:
