@@ -1,6 +1,33 @@
 # Contributing
 
-## Setup
+## Start contributing
+
+1. Browse [good first issues](https://github.com/navis-labs/navis/labels/good%20first%20issue)
+   or propose a scoped change in an issue. Check that nobody is already working on it.
+2. Fork this repository, clone your fork, and create a feature branch from the current public
+   `main`. Keep changes focused on the issue.
+3. Run the checks below. Open a pull request against `main` with the issue link, actual tests
+   run, and any remaining limitations.
+4. Respond to maintainer feedback. A maintainer reviews the change and runs trusted verification
+   separately before accepting it. Contributors do not need access to maintainer infrastructure.
+
+### Fast path: no database needed
+
+From the cloned repository root (install [uv](https://docs.astral.sh/uv/) first):
+
+```bash
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+uv run pyright
+uv run pytest tests/unit tests/architecture
+```
+
+These checks do not require database credentials or a live Neon project. For changes that affect
+database behavior, use the isolated development setup below, or explain which integration
+checks you could not run. Never weaken tests to obtain a passing result.
+
+## Setup for the running backend
 
 Follow the [quick start](README.md#quick-start). Development uses Neon, like every other environment.
 Use a separate, empty development project and create a branch for yourself in the Neon console.
@@ -33,7 +60,7 @@ compatible with the deployed application.
 Add a dependency with `uv add <package>` (`--dev` for tools), and commit `pyproject.toml` and
 `uv.lock` together. Explain in the pull request why a new runtime dependency is needed.
 
-Before requesting review:
+For backend and integration changes, before requesting review:
 
 ```bash
 uv sync --locked
@@ -53,6 +80,10 @@ results and limitations in the pull request. Never commit credentials, `.env` fi
 data. Use the [security policy](SECURITY.md) for vulnerabilities, not a public issue.
 
 ## Contributions and reviews
+
+Read the [roadmap](ROADMAP.md) before proposing a new connector, data model or product layer.
+The roadmap describes planned capabilities, not an instruction to implement unfinished
+architecture without review.
 
 Keep changes small and include reproduction steps, actual test outcomes, and limitations.
 By submitting a contribution, you confirm you have the right to submit it under the
