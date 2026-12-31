@@ -1,0 +1,26 @@
+{
+  "layer": "platform",
+  "capability": "service",
+  "scenarios": [
+    {
+      "id": "platform.service.healthy",
+      "title": "The process is alive and its database works, for a caller without any identity",
+      "rule": "docs/operations/health-and-readiness.md#health-and-readiness",
+      "steps": [
+        {"as": "nobody", "send": "GET /health/live", "expect": {"status": 200, "body": {"status": "alive"}}},
+        {"as": "nobody", "send": "GET /health/ready", "expect": {"status": 200, "body": {"status": "ready"}}}
+      ]
+    },
+    {
+      "id": "platform.service.invalid-input",
+      "title": "An invalid request is refused as a whole and creates nothing",
+      "rule": "docs/architecture/system-overview.md#platformerrors-error-contract",
+      "steps": [
+        {"as": "viktor", "send": "POST /v1/organizations", "body": {"kind": "shared"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "viktor", "send": "POST /v1/organizations", "body": {"kind": "shared", "name": "   "}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "viktor", "send": "POST /v1/organizations", "body": {"kind": "shared", "name": "Petrov Logistics", "owner_id": "{priya}"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "viktor", "send": "GET /v1/organizations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    }
+  ]
+}

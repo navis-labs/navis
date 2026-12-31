@@ -1,0 +1,181 @@
+{
+  "layer": "iam",
+  "capability": "delegation",
+  "scenarios": [
+    {
+      "id": "iam.delegation.made-with-a-credential",
+      "title": "An agent's credential outlives the human credential that issued it, but not the human's membership",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["agents:read", "agents:manage"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "laptop", "send": "POST /v1/organizations/{harbor}/agents/{intake_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "second_key", "expect": {"status": 201, "body": {"issued_by": "{ana}", "permissions": ["organization:read"]}}},
+        {"as": "ana", "send": "DELETE /v1/organizations/{harbor}/credentials/{laptop}", "expect": {"status": 204}},
+        {"as": "laptop", "send": "GET /v1/identity", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "second_key", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"id": "{harbor}"}}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "second_key", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}}
+      ]
+    },
+    {
+      "id": "iam.delegation.manage-members-not-owners",
+      "title": "A credential of an owner without the right over owners cannot touch them",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read", "members:read", "members:manage"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{harbor}/members/{omar}", "body": {"role": "member"}, "expect": {"refused": true}},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "owner"}, "expect": {"refused": true}},
+        {"as": "laptop", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{eve}"}, "expect": {"refused": true}},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "admin"}, "expect": {"status": 200, "body": {"role": "admin"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}/agents", "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.widened-agent",
+      "title": "A permission that an agent gains later is not in its old credential",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "ben", "send": "PATCH /v1/organizations/{harbor}/agents/{report_agent}", "body": {"permissions": ["organization:read", "members:read"]}, "expect": {"status": 200, "body": {"permissions": ["organization:read", "members:read"]}}},
+        {"as": "report_agent", "send": "GET /v1/organizations/{harbor}/members", "expect": {"refused": true}},
+        {"as": "ben", "send": "POST /v1/organizations/{harbor}/agents/{report_agent}/credentials", "body": {"permissions": ["members:read"], "expires_in_seconds": 3600}, "save": "new_key", "expect": {"status": 201}},
+        {"as": "new_key", "send": "GET /v1/organizations/{harbor}/members", "expect": {"status": 200, "body": {"items": [{"id": "{olivia}"}, {"id": "{omar}"}, {"id": "{ana}"}, {"id": "{ben}"}, {"id": "{carl}"}, {"id": "{dina}"}, {"id": "{eve}"}]}}},
+        {"as": "new_key", "send": "GET /v1/organizations/{harbor}", "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.permission-taken-and-returned",
+      "title": "A credential follows its agent's permissions in both directions",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{intake_agent}", "body": {"permissions": ["organization:read"]}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/members", "expect": {"refused": true}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{intake_agent}", "body": {"permissions": ["organization:read", "members:read"]}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/members", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.delegation.agent-with-no-permission",
+      "title": "An agent that is allowed nothing has an identity and no access",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "inferred": "The API has no minimum number of permissions for agents. The text does not mention an empty list.",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents", "body": {"name": "Idle Agent", "permissions": []}, "save": "idle", "expect": {"status": 201, "body": {"permissions": []}}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{idle}/credentials", "body": {"permissions": [], "expires_in_seconds": 3600}, "save": "idle_key", "expect": {"status": 201}},
+        {"as": "idle_key", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{idle}", "type": "agent", "access": {"organization_id": "{harbor}", "role": null, "permissions": []}}}},
+        {"as": "idle_key", "send": "GET /v1/organizations/{harbor}", "expect": {"refused": true}},
+        {"as": "idle_key", "send": "GET /v1/organizations/{harbor}/members", "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.agents-are-not-members",
+      "title": "An agent uses nothing that is for people, not even to look at itself among the agents",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "intake_agent", "send": "GET /v1/me", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/agents", "expect": {"refused": true}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/agents/{intake_agent}", "expect": {"refused": true}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/credentials", "expect": {"refused": true}},
+        {"as": "intake_agent", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "expect": {"refused": true}},
+        {"as": "intake_agent", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{ana}"}, "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.members-without-organization",
+      "title": "An agent that may read only members cannot read the organization",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "route_agent", "send": "GET /v1/organizations/{quarry}/members", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": [{"id": "{carl}"}, {"id": "{dina}"}, {"id": "{ana}"}, {"id": "{faye}"}]}}},
+        {"as": "route_agent", "send": "GET /v1/organizations/{quarry}", "expect": {"refused": true}},
+        {"as": "route_agent", "send": "GET /v1/agents/me", "expect": {"status": 200, "body": {"id": "{route_agent}", "organization_id": "{quarry}", "permissions": ["members:read"]}}},
+        {"as": "route_agent", "send": "GET /v1/organizations/{harbor}/members", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.credential-of-another-agent",
+      "title": "A credential cannot be revoked by naming another agent or another organization",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{intake_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "second_key", "expect": {"status": 201}},
+        {"as": "ana", "send": "DELETE /v1/organizations/{harbor}/agents/{report_agent}/credentials/{second_key}", "expect": {"refused": true}},
+        {"as": "carl", "send": "DELETE /v1/organizations/{quarry}/agents/{intake_agent}/credentials/{second_key}", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "carl", "send": "GET /v1/organizations/{quarry}/agents/{intake_agent}/credentials", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "second_key", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.delegation.rotation",
+      "title": "Revoking one of two credentials makes room for another, and the list keeps all without tokens",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents", "body": {"name": "Courier Agent", "permissions": ["organization:read"]}, "save": "courier", "expect": {"status": 201}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{courier}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_one", "expect": {"status": 201}},
+        {"as": "ben", "send": "POST /v1/organizations/{harbor}/agents/{courier}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_two", "expect": {"status": 201}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{courier}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"refused": true}},
+        {"as": "ben", "send": "DELETE /v1/organizations/{harbor}/agents/{courier}/credentials/{key_one}", "expect": {"status": 204}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{courier}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_three", "expect": {"status": 201}},
+        {"as": "key_one", "send": "GET /v1/agents/me", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "key_two", "send": "GET /v1/agents/me", "expect": {"status": 200, "body": {"id": "{courier}"}}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/agents/{courier}/credentials", "expect": {"status": 200, "body": {"items": [{"id": "{key_one}", "issued_by": "{ana}", "revoked_by": "{ben}", "is_active": false}, {"id": "{key_two}", "issued_by": "{ben}", "revoked_by": null, "is_active": true}, {"id": "{key_three}", "is_active": true}], "next": null}, "absent": ["{key_one.token}", "{key_two.token}", "{key_three.token}"]}}
+      ]
+    },
+    {
+      "id": "iam.delegation.sponsor-leaves",
+      "title": "A sponsor lends an agent nothing, so it continues when they leave; only an active colleague can follow",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/agents/{intake_agent}", "body": {"sponsor_id": "{carl}"}, "expect": {"status": 200, "body": {"sponsor_id": "{carl}"}}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{carl}", "body": {"status": "removed"}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}/members", "expect": {"status": 200}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{report_agent}", "body": {"sponsor_id": "{carl}"}, "expect": {"refused": true}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{report_agent}", "body": {"sponsor_id": "{faye}"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{report_agent}", "body": {"sponsor_id": "{eve}"}, "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.delegation.operator-disables-an-agent",
+      "title": "An agent that an operator disables stops until that is undone",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"operator": "disable agent", "on": "{intake_agent}"},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "report_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}},
+        {"operator": "enable agent", "on": "{intake_agent}"},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.delegation.issuer-demoted-then-suspended",
+      "title": "A demotion ends no agent credential, a later suspension does, and for good",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"role": "member"}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "active"}, "expect": {"status": 200}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "report_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.delegation.nothing-that-manages",
+      "title": "No agent can be given a permission that manages",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents", "body": {"name": "Manager Agent", "permissions": ["organization:read", "members:manage"]}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/agents/{intake_agent}", "body": {"permissions": ["agents:manage"]}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{intake_agent}/credentials", "body": {"permissions": ["organization:update"], "expires_in_seconds": 3600}, "expect": {"status": 422, "code": "validation_error"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "name": "navislabs-organizations",
+  "version": "1.0.0",
+  "synthetic": true,
+  "about": "Invented organizations and people. What is expected was written from the documented rules before the first run. A changed expectation needs a review, a new version and a new digest.",
+  "digest": "f75b49463b3b32545402200259e163e8d8e769a51219fbae280d61282503bfa9"
+}

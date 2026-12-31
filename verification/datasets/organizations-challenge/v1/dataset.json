@@ -1,0 +1,9 @@
+{
+  "name": "navislabs-organizations-challenge",
+  "version": "1.0.0",
+  "synthetic": true,
+  "held_out": true,
+  "independently_reviewed": false,
+  "about": "Difficult cases that the organization benchmark does not have. Expected behaviour comes only from docs/ and the OpenAPI document. Where these name no code, a step expects any refusal. Never tune the application or these expectations to the result.",
+  "digest": "92e371b98df8813354975e29a78246385e94e169d6743998d1fce6a81d21aaff"
+}

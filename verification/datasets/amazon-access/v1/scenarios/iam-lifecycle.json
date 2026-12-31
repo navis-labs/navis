@@ -1,0 +1,176 @@
+{
+  "layer": "iam",
+  "capability": "lifecycle",
+  "scenarios": [
+    {
+      "id": "iam.lifecycle.01",
+      "title": "Someone is removed for good",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "p004", "send": "POST /v1/organizations/{c05}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p033", "send": "PATCH /v1/organizations/{c05}/members/{p004}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"id": "{p004}", "role": "member", "status": "removed"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c05}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p004", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "p033", "send": "PATCH /v1/organizations/{c05}/members/{p004}", "body": {"status": "active"}, "expect": {"refused": true}},
+        {"as": "p033", "send": "GET /v1/organizations/{c05}/members", "expect": {"status": 200, "body": {"items": [{"id": "{p001}", "display_name": "Person 001", "role": "member", "status": "active"}, {"id": "{p006}", "display_name": "Person 006", "role": "member", "status": "active"}, {"id": "{p010}", "display_name": "Person 010", "role": "member", "status": "active"}, {"id": "{p019}", "display_name": "Person 019", "role": "member", "status": "active"}, {"id": "{p032}", "display_name": "Person 032", "role": "admin", "status": "active"}, {"id": "{p033}", "display_name": "Person 033", "role": "owner", "status": "active"}, {"id": "{p037}", "display_name": "Person 037", "role": "member", "status": "active"}, {"id": "{p055}", "display_name": "Person 055", "role": "member", "status": "active"}, {"id": "{p056}", "display_name": "Person 056", "role": "member", "status": "active"}, {"id": "{p058}", "display_name": "Person 058", "role": "member", "status": "active"}, {"id": "{p069}", "display_name": "Person 069", "role": "member", "status": "active"}, {"id": "{p074}", "display_name": "Person 074", "role": "member", "status": "active"}, {"id": "{p079}", "display_name": "Person 079", "role": "member", "status": "active"}, {"id": "{p090}", "display_name": "Person 090", "role": "member", "status": "active"}, {"id": "{p100}", "display_name": "Person 100", "role": "member", "status": "active"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.02",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p005", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p005}"}, "save": "offer_p005", "expect": {"status": 201}},
+        {"as": "p005", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p005.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p005", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.03",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p027", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p027}"}, "save": "offer_p027", "expect": {"status": 201}},
+        {"as": "p027", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p027.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p027", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.04",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p049", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p049}"}, "save": "offer_p049", "expect": {"status": 201}},
+        {"as": "p049", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p049.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p049", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.05",
+      "title": "Someone is removed for good",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "p054", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p054}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"id": "{p054}", "role": "member", "status": "removed"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p054", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p054}", "body": {"status": "active"}, "expect": {"refused": true}},
+        {"as": "p022", "send": "GET /v1/organizations/{c04}/members", "expect": {"status": 200, "body": {"items": [{"id": "{p003}", "display_name": "Person 003", "role": "member", "status": "active"}, {"id": "{p012}", "display_name": "Person 012", "role": "member", "status": "active"}, {"id": "{p013}", "display_name": "Person 013", "role": "member", "status": "active"}, {"id": "{p014}", "display_name": "Person 014", "role": "member", "status": "active"}, {"id": "{p015}", "display_name": "Person 015", "role": "member", "status": "active"}, {"id": "{p018}", "display_name": "Person 018", "role": "member", "status": "active"}, {"id": "{p022}", "display_name": "Person 022", "role": "owner", "status": "active"}, {"id": "{p034}", "display_name": "Person 034", "role": "member", "status": "active"}, {"id": "{p042}", "display_name": "Person 042", "role": "admin", "status": "active"}, {"id": "{p047}", "display_name": "Person 047", "role": "member", "status": "active"}, {"id": "{p067}", "display_name": "Person 067", "role": "member", "status": "active"}, {"id": "{p068}", "display_name": "Person 068", "role": "member", "status": "active"}, {"id": "{p073}", "display_name": "Person 073", "role": "member", "status": "active"}, {"id": "{p076}", "display_name": "Person 076", "role": "member", "status": "active"}, {"id": "{p083}", "display_name": "Person 083", "role": "member", "status": "active"}, {"id": "{p091}", "display_name": "Person 091", "role": "member", "status": "active"}, {"id": "{p094}", "display_name": "Person 094", "role": "member", "status": "active"}, {"id": "{p098}", "display_name": "Person 098", "role": "member", "status": "active"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.06",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p065", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p065}"}, "save": "offer_p065", "expect": {"status": 201}},
+        {"as": "p065", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p065.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p065", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.07",
+      "title": "Someone is removed for good",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "p067", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p067}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"id": "{p067}", "role": "member", "status": "removed"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p067", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p067}", "body": {"status": "active"}, "expect": {"refused": true}},
+        {"as": "p022", "send": "GET /v1/organizations/{c04}/members", "expect": {"status": 200, "body": {"items": [{"id": "{p003}", "display_name": "Person 003", "role": "member", "status": "active"}, {"id": "{p012}", "display_name": "Person 012", "role": "member", "status": "active"}, {"id": "{p013}", "display_name": "Person 013", "role": "member", "status": "active"}, {"id": "{p014}", "display_name": "Person 014", "role": "member", "status": "active"}, {"id": "{p015}", "display_name": "Person 015", "role": "member", "status": "active"}, {"id": "{p018}", "display_name": "Person 018", "role": "member", "status": "active"}, {"id": "{p022}", "display_name": "Person 022", "role": "owner", "status": "active"}, {"id": "{p034}", "display_name": "Person 034", "role": "member", "status": "active"}, {"id": "{p042}", "display_name": "Person 042", "role": "admin", "status": "active"}, {"id": "{p047}", "display_name": "Person 047", "role": "member", "status": "active"}, {"id": "{p054}", "display_name": "Person 054", "role": "member", "status": "active"}, {"id": "{p068}", "display_name": "Person 068", "role": "member", "status": "active"}, {"id": "{p073}", "display_name": "Person 073", "role": "member", "status": "active"}, {"id": "{p076}", "display_name": "Person 076", "role": "member", "status": "active"}, {"id": "{p083}", "display_name": "Person 083", "role": "member", "status": "active"}, {"id": "{p091}", "display_name": "Person 091", "role": "member", "status": "active"}, {"id": "{p094}", "display_name": "Person 094", "role": "member", "status": "active"}, {"id": "{p098}", "display_name": "Person 098", "role": "member", "status": "active"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.08",
+      "title": "Someone is suspended and returns, but their credential does not",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "p073", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p073}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"id": "{p073}", "role": "member", "status": "suspended"}}},
+        {"as": "p073", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p073}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"id": "{p073}", "role": "member", "status": "active"}}},
+        {"as": "p073", "send": "GET /v1/organizations/{c04}", "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.09",
+      "title": "Someone is removed for good",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "p076", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p076}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"id": "{p076}", "role": "member", "status": "removed"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p076", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p076}", "body": {"status": "active"}, "expect": {"refused": true}},
+        {"as": "p022", "send": "GET /v1/organizations/{c04}/members", "expect": {"status": 200, "body": {"items": [{"id": "{p003}", "display_name": "Person 003", "role": "member", "status": "active"}, {"id": "{p012}", "display_name": "Person 012", "role": "member", "status": "active"}, {"id": "{p013}", "display_name": "Person 013", "role": "member", "status": "active"}, {"id": "{p014}", "display_name": "Person 014", "role": "member", "status": "active"}, {"id": "{p015}", "display_name": "Person 015", "role": "member", "status": "active"}, {"id": "{p018}", "display_name": "Person 018", "role": "member", "status": "active"}, {"id": "{p022}", "display_name": "Person 022", "role": "owner", "status": "active"}, {"id": "{p034}", "display_name": "Person 034", "role": "member", "status": "active"}, {"id": "{p042}", "display_name": "Person 042", "role": "admin", "status": "active"}, {"id": "{p047}", "display_name": "Person 047", "role": "member", "status": "active"}, {"id": "{p054}", "display_name": "Person 054", "role": "member", "status": "active"}, {"id": "{p067}", "display_name": "Person 067", "role": "member", "status": "active"}, {"id": "{p068}", "display_name": "Person 068", "role": "member", "status": "active"}, {"id": "{p073}", "display_name": "Person 073", "role": "member", "status": "active"}, {"id": "{p083}", "display_name": "Person 083", "role": "member", "status": "active"}, {"id": "{p091}", "display_name": "Person 091", "role": "member", "status": "active"}, {"id": "{p094}", "display_name": "Person 094", "role": "member", "status": "active"}, {"id": "{p098}", "display_name": "Person 098", "role": "member", "status": "active"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.10",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p078", "send": "GET /v1/organizations/{c11}", "isolated_from": ["c11"], "expect": {"refused": true}},
+        {"as": "p029", "send": "POST /v1/organizations/{c11}/invitations", "body": {"role": "member", "user_id": "{p078}"}, "save": "offer_p078", "expect": {"status": 201}},
+        {"as": "p078", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p078.token}"}, "expect": {"status": 200, "body": {"id": "{c11}", "role": "member"}}},
+        {"as": "p078", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c11}", "name": "Company 11", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.11",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p081", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p081}"}, "save": "offer_p081", "expect": {"status": 201}},
+        {"as": "p081", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p081.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p081", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.12",
+      "title": "Someone without access joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "p086", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "{p086}"}, "save": "offer_p086", "expect": {"status": 201}},
+        {"as": "p086", "send": "POST /v1/invitations/accept", "body": {"token": "{offer_p086.token}"}, "expect": {"status": 200, "body": {"id": "{c04}", "role": "member"}}},
+        {"as": "p086", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [{"id": "{c04}", "name": "Company 04", "role": "member"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.13",
+      "title": "Someone is removed for good",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "p091", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p091}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"id": "{p091}", "role": "member", "status": "removed"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p091", "send": "GET /v1/organizations", "isolated_from": ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21"], "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p091}", "body": {"status": "active"}, "expect": {"refused": true}},
+        {"as": "p022", "send": "GET /v1/organizations/{c04}/members", "expect": {"status": 200, "body": {"items": [{"id": "{p003}", "display_name": "Person 003", "role": "member", "status": "active"}, {"id": "{p012}", "display_name": "Person 012", "role": "member", "status": "active"}, {"id": "{p013}", "display_name": "Person 013", "role": "member", "status": "active"}, {"id": "{p014}", "display_name": "Person 014", "role": "member", "status": "active"}, {"id": "{p015}", "display_name": "Person 015", "role": "member", "status": "active"}, {"id": "{p018}", "display_name": "Person 018", "role": "member", "status": "active"}, {"id": "{p022}", "display_name": "Person 022", "role": "owner", "status": "active"}, {"id": "{p034}", "display_name": "Person 034", "role": "member", "status": "active"}, {"id": "{p042}", "display_name": "Person 042", "role": "admin", "status": "active"}, {"id": "{p047}", "display_name": "Person 047", "role": "member", "status": "active"}, {"id": "{p054}", "display_name": "Person 054", "role": "member", "status": "active"}, {"id": "{p067}", "display_name": "Person 067", "role": "member", "status": "active"}, {"id": "{p068}", "display_name": "Person 068", "role": "member", "status": "active"}, {"id": "{p073}", "display_name": "Person 073", "role": "member", "status": "active"}, {"id": "{p076}", "display_name": "Person 076", "role": "member", "status": "active"}, {"id": "{p083}", "display_name": "Person 083", "role": "member", "status": "active"}, {"id": "{p094}", "display_name": "Person 094", "role": "member", "status": "active"}, {"id": "{p098}", "display_name": "Person 098", "role": "member", "status": "active"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.14",
+      "title": "Someone is suspended and returns, but their credential does not",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "p098", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p098}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"id": "{p098}", "role": "member", "status": "suspended"}}},
+        {"as": "p098", "send": "GET /v1/organizations/{c04}", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p098}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"id": "{p098}", "role": "member", "status": "active"}}},
+        {"as": "p098", "send": "GET /v1/organizations/{c04}", "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{c04}", "expect": {"status": 401, "code": "invalid_credential"}}
+      ]
+    }
+  ]
+}

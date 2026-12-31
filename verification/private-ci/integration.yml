@@ -1,0 +1,116 @@
+# Runs one group of integration tests on a Neon branch of its own. Called by ci.yml.
+name: Integration
+
+on:
+  workflow_call:
+    inputs:
+      group:
+        required: true
+        type: string
+      tests:
+        description: Arguments for pytest
+        required: true
+        type: string
+    secrets:
+      NEON_API_KEY:
+        required: true
+      NEON_TEST_DATABASE_PASSWORD:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.15"
+  # Install exactly what uv.lock says, or fail if it is out of date.
+  UV_LOCKED: "1"
+
+jobs:
+  # The API key can delete any branch of the test project. Only this job and delete-neon-branch
+  # receive it, and neither runs code from this repository. ci.yml never calls this workflow
+  # for fork or Dependabot pull requests. Only maintainer-reviewed repository branches are trusted.
+  create-neon-branch:
+    name: Create Neon branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      branch-id: ${{ steps.create.outputs.branch_id }}
+      host: ${{ steps.create.outputs.db_host }}
+    steps:
+      # Neon deletes the branch itself if this run is stopped before it can.
+      - id: expiry
+        run: echo "at=$(date --utc --date '+3 hours' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - id: create
+        uses: neondatabase/create-branch-action@72ed4f69a12b6be9c16aebfad893f6a21e9aba8b # v6.4.0
+        with:
+          api_key: ${{ secrets.NEON_API_KEY }}
+          project_id: ${{ vars.NEON_TEST_PROJECT_ID }}
+          branch_name: navis-test-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.group }}
+          expires_at: ${{ steps.expiry.outputs.at }}
+
+  integration:
+    name: Tests
+    needs: create-neon-branch
+    runs-on: ubuntu-24.04
+    # The longest group takes about 22 minutes when the database is 230 ms away, as Singapore is.
+    timeout-minutes: 30
+    env:
+      NEON_TEST_PROJECT_ID: ${{ vars.NEON_TEST_PROJECT_ID }}
+      NEON_TEST_BRANCH_ID: ${{ needs.create-neon-branch.outputs.branch-id }}
+      # Branches inherit the password of the empty test project. It opens nothing else.
+      TEST_DATABASE_URL: "postgresql://neondb_owner:${{ secrets.NEON_TEST_DATABASE_PASSWORD }}@\
+        ${{ needs.create-neon-branch.outputs.host }}/neondb?sslmode=require&channel_binding=require"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install locked dependencies
+        run: uv sync
+      # Includes the real Alembic commands, model drift, and a server process that is stopped
+      # with SIGTERM.
+      - name: Integration tests
+        id: tests
+        env:
+          TESTS: ${{ inputs.tests }}
+          BENCHMARK_RESULTS: ${{ runner.temp }}/benchmark.json # only the benchmark writes it
+        # Not quoted: these are several arguments. They come from ci.yml only.
+        run: uv run pytest --durations=10 $TESTS --junitxml="$RUNNER_TEMP/integration.xml"
+      - name: Integration evidence
+        if: always() && !cancelled()
+        env:
+          OUTCOME: ${{ steps.tests.outcome }}
+          GROUP: ${{ inputs.group }}
+        run: |
+          python verification/evidence.py --suite "$GROUP" --outcome "$OUTCOME" \
+            --junit "$RUNNER_TEMP/integration.xml" --benchmark "$RUNNER_TEMP/benchmark.json" \
+            --output "$RUNNER_TEMP/evidence/$GROUP.json"
+      - name: Upload numeric evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-integration-${{ inputs.group }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence/${{ inputs.group }}.json
+          if-no-files-found: error
+          retention-days: 14
+
+  delete-neon-branch:
+    name: Delete Neon branch
+    needs: [create-neon-branch, integration]
+    if: always() && needs.create-neon-branch.outputs.branch-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Neon's own action installs an unpinned package next to the API key.
+      - name: Delete the branch
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          BRANCH: ${{ vars.NEON_TEST_PROJECT_ID }}/branches/${{ needs.create-neon-branch.outputs.branch-id }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+            --request DELETE --header "Authorization: Bearer $NEON_API_KEY" \
+            "https://console.neon.tech/api/v2/projects/$BRANCH"

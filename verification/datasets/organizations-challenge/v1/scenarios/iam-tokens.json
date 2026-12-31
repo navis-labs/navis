@@ -1,0 +1,155 @@
+{
+  "layer": "iam",
+  "capability": "tokens",
+  "scenarios": [
+    {
+      "id": "iam.tokens.renewal-chain",
+      "title": "After each renewal only the newest credential works, and a replaced one cannot renew",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "first", "expect": {"status": 201}},
+        {"as": "first", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "save": "second", "expect": {"status": 201}},
+        {"as": "first", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "second", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "save": "third", "expect": {"status": 201, "body": {"permissions": ["organization:read"], "is_active": true}}},
+        {"as": "second", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "third", "send": "GET /v1/organizations/{harbor}/credentials", "expect": {"status": 200, "body": {"items": [{"id": "{first}", "is_active": false}, {"id": "{second}", "is_active": false}, {"id": "{third}", "is_active": true}]}, "absent": ["{first.token}", "{second.token}", "{third.token}"]}}
+      ]
+    },
+    {
+      "id": "iam.tokens.renewal-needs-a-credential",
+      "title": "A login session has nothing to renew",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.tokens.renewed-after-a-demotion",
+      "title": "A renewal after a demotion does not bring back what the human lost",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read", "members:read", "members:manage"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"role": "member"}, "expect": {"status": 200}},
+        {"as": "laptop", "send": "POST /v1/organizations/{harbor}/credentials/renew", "body": {"expires_in_seconds": 3600}, "save": "renewed", "expect": {"status": 201}},
+        {"as": "renewed", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "user_id": "{gus}"}, "expect": {"refused": true}},
+        {"as": "renewed", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.tokens.demoted-and-promoted-again",
+      "title": "A demotion limits a credential only while it lasts",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "inferred": "Only a suspension is said to end a credential for good, so a demotion does not.",
+      "steps": [
+        {"as": "ben", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read", "organization:update"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ben}", "body": {"role": "member"}, "expect": {"status": 200}},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "Changed"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ben}", "body": {"role": "admin"}, "expect": {"status": 200}},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "Harbor Health"}, "expect": {"status": 200, "body": {"name": "Harbor Health"}}}
+      ]
+    },
+    {
+      "id": "iam.tokens.revoke-with-a-credential",
+      "title": "A credential can revoke another of its human's, and itself",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "phone", "expect": {"status": 201}},
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "phone", "send": "DELETE /v1/organizations/{harbor}/credentials/{laptop}", "expect": {"status": 204}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "phone", "send": "DELETE /v1/organizations/{harbor}/credentials/{phone}", "expect": {"status": 204}},
+        {"as": "phone", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.tokens.disabled-account",
+      "title": "A human's credential does not return with their account, nor with a new login",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{quarry}/credentials", "body": {"permissions": ["organization:read", "organization:update"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"operator": "disable human", "on": "{carl}"},
+        {"as": "laptop", "send": "GET /v1/organizations/{quarry}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"operator": "enable human", "on": "{carl}"},
+        {"as": "laptop", "send": "GET /v1/organizations/{quarry}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"login": "carl"},
+        {"as": "laptop", "send": "PATCH /v1/organizations/{quarry}", "body": {"name": "Changed"}, "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "carl", "send": "GET /v1/organizations/{quarry}", "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    },
+    {
+      "id": "iam.tokens.removed-member",
+      "title": "A removal ends the credentials of that organization and no other",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "eve", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "harbor_key", "expect": {"status": 201}},
+        {"as": "eve", "send": "POST /v1/organizations/{studio}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "studio_key", "expect": {"status": 201}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"status": "removed"}, "isolated_from": ["studio"], "expect": {"status": 200}},
+        {"as": "harbor_key", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "studio_key", "send": "GET /v1/organizations/{studio}", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    },
+    {
+      "id": "iam.tokens.ten-for-each-organization",
+      "title": "Ten credentials can be active in one organization, whatever there is in another",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_a", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_b", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_c", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_d", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_e", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_f", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_g", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_h", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_i", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "key_j", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"refused": true}},
+        {"as": "dina", "send": "POST /v1/organizations/{quarry}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "elsewhere", "expect": {"status": 201}},
+        {"as": "dina", "send": "DELETE /v1/organizations/{harbor}/credentials/{key_a}", "expect": {"status": 204}},
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "replacement", "expect": {"status": 201}}
+      ]
+    },
+    {
+      "id": "iam.tokens.lifetimes",
+      "title": "The shortest and longest lifetimes are accepted, and one second beyond is not",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 299}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 300}, "expect": {"status": 201}},
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 7776000}, "expect": {"status": 201}},
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 7776001}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{intake_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 31536001}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/agents/{intake_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 31536000}, "expect": {"status": 201}}
+      ]
+    },
+    {
+      "id": "iam.tokens.after-a-logout",
+      "title": "Logging out can be repeated and ends no credential",
+      "rule": "docs/architecture/identity-and-access.md#login",
+      "inferred": "A logout ends the session. That credentials continue is not said.",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "carl", "send": "POST /v1/auth/logout", "expect": {"status": 204}},
+        {"as": "carl", "send": "POST /v1/auth/logout", "expect": {"status": 204}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.tokens.one-permission-only",
+      "title": "A credential that may only read agents reads nothing else",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "inferred": "An empty list is refused by the API contract, not by the text.",
+      "steps": [
+        {"as": "eve", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["agents:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}/agents", "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}/members", "expect": {"refused": true}},
+        {"as": "laptop", "send": "GET /v1/organizations/{harbor}", "expect": {"refused": true}},
+        {"as": "eve", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["agents:read", "agents:manage"], "expires_in_seconds": 3600}, "expect": {"refused": true}},
+        {"as": "eve", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": [], "expires_in_seconds": 3600}, "expect": {"status": 422, "code": "validation_error"}}
+      ]
+    }
+  ]
+}

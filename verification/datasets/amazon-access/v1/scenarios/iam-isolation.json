@@ -1,0 +1,232 @@
+{
+  "layer": "iam",
+  "capability": "isolation",
+  "scenarios": [
+    {
+      "id": "iam.isolation.01",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p001", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p002", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p003", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p004", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p005", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p006", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p007", "send": "GET /v1/organizations/{c10}/members", "isolated_from": ["c10"], "expect": {"refused": true}},
+        {"as": "p007", "send": "PATCH /v1/organizations/{c10}/members/{p045}", "body": {"status": "removed"}, "isolated_from": ["c10"], "expect": {"refused": true}},
+        {"as": "p007", "send": "PATCH /v1/organizations/{c09}/members/{p045}", "body": {"status": "removed"}, "isolated_from": ["c10"], "expect": {"refused": true}},
+        {"as": "p008", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p009", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p010", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.02",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p011", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p012", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p013", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p014", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p015", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p016", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p017", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p018", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p019", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p020", "send": "GET /v1/organizations/{c10}/members", "isolated_from": ["c10"], "expect": {"refused": true}},
+        {"as": "p021", "send": "GET /v1/organizations/{c02}/members", "isolated_from": ["c02"], "expect": {"refused": true}},
+        {"as": "p022", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.03",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p022", "send": "PATCH /v1/organizations/{c05}/members/{p033}", "body": {"status": "removed"}, "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/{p033}", "body": {"status": "removed"}, "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p023", "send": "GET /v1/organizations/{c16}/members", "isolated_from": ["c16"], "expect": {"refused": true}},
+        {"as": "p024", "send": "GET /v1/organizations/{c13}/members", "isolated_from": ["c13"], "expect": {"refused": true}},
+        {"as": "p024", "send": "PATCH /v1/organizations/{c13}/members/{p064}", "body": {"status": "removed"}, "isolated_from": ["c13"], "expect": {"refused": true}},
+        {"as": "p024", "send": "PATCH /v1/organizations/{c12}/members/{p064}", "body": {"status": "removed"}, "isolated_from": ["c13"], "expect": {"refused": true}},
+        {"as": "p025", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p026", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p027", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p028", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p029", "send": "GET /v1/organizations/{c12}/members", "isolated_from": ["c12"], "expect": {"refused": true}},
+        {"as": "p029", "send": "PATCH /v1/organizations/{c12}/members/{p024}", "body": {"status": "removed"}, "isolated_from": ["c12"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.04",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p029", "send": "PATCH /v1/organizations/{c11}/members/{p024}", "body": {"status": "removed"}, "isolated_from": ["c12"], "expect": {"refused": true}},
+        {"as": "p030", "send": "GET /v1/organizations/{c01}/members", "isolated_from": ["c01"], "expect": {"refused": true}},
+        {"as": "p030", "send": "PATCH /v1/organizations/{c01}/members/{p089}", "body": {"status": "removed"}, "isolated_from": ["c01"], "expect": {"refused": true}},
+        {"as": "p030", "send": "PATCH /v1/organizations/{c21}/members/{p089}", "body": {"status": "removed"}, "isolated_from": ["c01"], "expect": {"refused": true}},
+        {"as": "p031", "send": "GET /v1/organizations/{c20}/members", "isolated_from": ["c20"], "expect": {"refused": true}},
+        {"as": "p031", "send": "PATCH /v1/organizations/{c20}/members/{p075}", "body": {"status": "removed"}, "isolated_from": ["c20"], "expect": {"refused": true}},
+        {"as": "p031", "send": "PATCH /v1/organizations/{c19}/members/{p075}", "body": {"status": "removed"}, "isolated_from": ["c20"], "expect": {"refused": true}},
+        {"as": "p032", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p033", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p033", "send": "PATCH /v1/organizations/{c06}/members/{p087}", "body": {"status": "removed"}, "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p033", "send": "PATCH /v1/organizations/{c05}/members/{p087}", "body": {"status": "removed"}, "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p034", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.05",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p035", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p035", "send": "PATCH /v1/organizations/{c15}/members/{p059}", "body": {"status": "removed"}, "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p035", "send": "PATCH /v1/organizations/{c14}/members/{p059}", "body": {"status": "removed"}, "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p036", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p037", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p038", "send": "GET /v1/organizations/{c04}/members", "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p039", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p040", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p041", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p042", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p043", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p044", "send": "GET /v1/organizations/{c04}/members", "isolated_from": ["c04"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.06",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p044", "send": "PATCH /v1/organizations/{c04}/members/{p022}", "body": {"status": "removed"}, "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p044", "send": "PATCH /v1/organizations/{c03}/members/{p022}", "body": {"status": "removed"}, "isolated_from": ["c04"], "expect": {"refused": true}},
+        {"as": "p045", "send": "GET /v1/organizations/{c11}/members", "isolated_from": ["c11"], "expect": {"refused": true}},
+        {"as": "p045", "send": "PATCH /v1/organizations/{c11}/members/{p029}", "body": {"status": "removed"}, "isolated_from": ["c11"], "expect": {"refused": true}},
+        {"as": "p045", "send": "PATCH /v1/organizations/{c10}/members/{p029}", "body": {"status": "removed"}, "isolated_from": ["c11"], "expect": {"refused": true}},
+        {"as": "p046", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p047", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p048", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p049", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p050", "send": "GET /v1/organizations/{c19}/members", "isolated_from": ["c19"], "expect": {"refused": true}},
+        {"as": "p050", "send": "PATCH /v1/organizations/{c19}/members/{p031}", "body": {"status": "removed"}, "isolated_from": ["c19"], "expect": {"refused": true}},
+        {"as": "p050", "send": "PATCH /v1/organizations/{c18}/members/{p031}", "body": {"status": "removed"}, "isolated_from": ["c19"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.07",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p051", "send": "GET /v1/organizations/{c17}/members", "isolated_from": ["c17"], "expect": {"refused": true}},
+        {"as": "p051", "send": "PATCH /v1/organizations/{c17}/members/{p072}", "body": {"status": "removed"}, "isolated_from": ["c17"], "expect": {"refused": true}},
+        {"as": "p051", "send": "PATCH /v1/organizations/{c16}/members/{p072}", "body": {"status": "removed"}, "isolated_from": ["c17"], "expect": {"refused": true}},
+        {"as": "p052", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p053", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p054", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p055", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p056", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p057", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p057", "send": "PATCH /v1/organizations/{c03}/members/{p044}", "body": {"status": "removed"}, "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p057", "send": "PATCH /v1/organizations/{c02}/members/{p044}", "body": {"status": "removed"}, "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p058", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.08",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p059", "send": "GET /v1/organizations/{c16}/members", "isolated_from": ["c16"], "expect": {"refused": true}},
+        {"as": "p059", "send": "PATCH /v1/organizations/{c16}/members/{p051}", "body": {"status": "removed"}, "isolated_from": ["c16"], "expect": {"refused": true}},
+        {"as": "p059", "send": "PATCH /v1/organizations/{c15}/members/{p051}", "body": {"status": "removed"}, "isolated_from": ["c16"], "expect": {"refused": true}},
+        {"as": "p060", "send": "GET /v1/organizations/{c08}/members", "isolated_from": ["c08"], "expect": {"refused": true}},
+        {"as": "p060", "send": "PATCH /v1/organizations/{c08}/members/{p097}", "body": {"status": "removed"}, "isolated_from": ["c08"], "expect": {"refused": true}},
+        {"as": "p060", "send": "PATCH /v1/organizations/{c07}/members/{p097}", "body": {"status": "removed"}, "isolated_from": ["c08"], "expect": {"refused": true}},
+        {"as": "p061", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p062", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p063", "send": "GET /v1/organizations/{c02}/members", "isolated_from": ["c02"], "expect": {"refused": true}},
+        {"as": "p064", "send": "GET /v1/organizations/{c14}/members", "isolated_from": ["c14"], "expect": {"refused": true}},
+        {"as": "p064", "send": "PATCH /v1/organizations/{c14}/members/{p035}", "body": {"status": "removed"}, "isolated_from": ["c14"], "expect": {"refused": true}},
+        {"as": "p064", "send": "PATCH /v1/organizations/{c13}/members/{p035}", "body": {"status": "removed"}, "isolated_from": ["c14"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.09",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p065", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p066", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p067", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p068", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p069", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p070", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p071", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p072", "send": "GET /v1/organizations/{c18}/members", "isolated_from": ["c18"], "expect": {"refused": true}},
+        {"as": "p072", "send": "PATCH /v1/organizations/{c18}/members/{p050}", "body": {"status": "removed"}, "isolated_from": ["c18"], "expect": {"refused": true}},
+        {"as": "p072", "send": "PATCH /v1/organizations/{c17}/members/{p050}", "body": {"status": "removed"}, "isolated_from": ["c18"], "expect": {"refused": true}},
+        {"as": "p073", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p074", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.10",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p075", "send": "GET /v1/organizations/{c21}/members", "isolated_from": ["c21"], "expect": {"refused": true}},
+        {"as": "p075", "send": "PATCH /v1/organizations/{c21}/members/{p030}", "body": {"status": "removed"}, "isolated_from": ["c21"], "expect": {"refused": true}},
+        {"as": "p075", "send": "PATCH /v1/organizations/{c20}/members/{p030}", "body": {"status": "removed"}, "isolated_from": ["c21"], "expect": {"refused": true}},
+        {"as": "p076", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p077", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p078", "send": "GET /v1/organizations/{c12}/members", "isolated_from": ["c12"], "expect": {"refused": true}},
+        {"as": "p079", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p080", "send": "GET /v1/organizations/{c13}/members", "isolated_from": ["c13"], "expect": {"refused": true}},
+        {"as": "p081", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p082", "send": "GET /v1/organizations/{c12}/members", "isolated_from": ["c12"], "expect": {"refused": true}},
+        {"as": "p083", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p084", "send": "GET /v1/organizations/{c04}/members", "isolated_from": ["c04"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.11",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p085", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p086", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p087", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p087", "send": "PATCH /v1/organizations/{c07}/members/{p060}", "body": {"status": "removed"}, "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p087", "send": "PATCH /v1/organizations/{c06}/members/{p060}", "body": {"status": "removed"}, "isolated_from": ["c07"], "expect": {"refused": true}},
+        {"as": "p088", "send": "GET /v1/organizations/{c16}/members", "isolated_from": ["c16"], "expect": {"refused": true}},
+        {"as": "p089", "send": "GET /v1/organizations/{c02}/members", "isolated_from": ["c02"], "expect": {"refused": true}},
+        {"as": "p089", "send": "PATCH /v1/organizations/{c02}/members/{p057}", "body": {"status": "removed"}, "isolated_from": ["c02"], "expect": {"refused": true}},
+        {"as": "p089", "send": "PATCH /v1/organizations/{c01}/members/{p057}", "body": {"status": "removed"}, "isolated_from": ["c02"], "expect": {"refused": true}},
+        {"as": "p090", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}},
+        {"as": "p091", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p092", "send": "GET /v1/organizations/{c07}/members", "isolated_from": ["c07"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.isolation.12",
+      "title": "Nobody reaches another organization",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "p093", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p094", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p095", "send": "GET /v1/organizations/{c03}/members", "isolated_from": ["c03"], "expect": {"refused": true}},
+        {"as": "p096", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p097", "send": "GET /v1/organizations/{c09}/members", "isolated_from": ["c09"], "expect": {"refused": true}},
+        {"as": "p097", "send": "PATCH /v1/organizations/{c09}/members/{p007}", "body": {"status": "removed"}, "isolated_from": ["c09"], "expect": {"refused": true}},
+        {"as": "p097", "send": "PATCH /v1/organizations/{c08}/members/{p007}", "body": {"status": "removed"}, "isolated_from": ["c09"], "expect": {"refused": true}},
+        {"as": "p098", "send": "GET /v1/organizations/{c05}/members", "isolated_from": ["c05"], "expect": {"refused": true}},
+        {"as": "p099", "send": "GET /v1/organizations/{c15}/members", "isolated_from": ["c15"], "expect": {"refused": true}},
+        {"as": "p100", "send": "GET /v1/organizations/{c06}/members", "isolated_from": ["c06"], "expect": {"refused": true}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "amazon-access",
+  "version": "1.1.0",
+  "synthetic": false,
+  "source": "Amazon Access Samples (UCI, doi:10.24432/C5JW2K, CC BY 4.0)",
+  "about": "People and companies are real and anonymized. Roles, operations and expected answers are invented, and follow the documentation of NavisLabs, never the access in the source. Made by verification/amazon_access.py.",
+  "digest": "436a820432863eb705e5a4899d6990ee8a3978358fcc7a1df5c5487c6c6d2e05"
+}

@@ -1,0 +1,154 @@
+name: Contributor CI
+
+on:
+  pull_request:
+  push:
+    branches: [development, main]
+  schedule:
+    # New vulnerabilities appear in dependencies that have not changed.
+    - cron: "17 4 * * 1"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Every commit of a protected branch keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.15"
+  # Install exactly what uv.lock says, or fail if it is out of date.
+  UV_LOCKED: "1"
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Install locked dependencies
+        run: uv sync
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run pyright
+      - name: Architecture boundaries
+        run: uv run pytest tests/architecture
+      - name: Unit tests
+        run: uv run pytest tests/unit
+
+  packaging:
+    name: Packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Build the wheel and the source distribution
+        run: uv build
+      - name: Check that the wheel contains only the application
+        run: |
+          unzip -Z1 dist/*.whl > wheel.txt
+          grep --quiet '^navis/app/server.py$' wheel.txt
+          ! grep --invert-match --extended-regexp '^navis(/|-[^/]+\.dist-info/)' wheel.txt
+      - name: Check that the source distribution contains every migration file
+        run: |
+          mkdir release
+          tar --extract --gzip --file dist/*.tar.gz --directory release --strip-components 1
+          git ls-files alembic.ini migrations > expected.txt
+          test -s expected.txt
+          while read -r file; do cmp "$file" "release/$file"; done < expected.txt
+      - name: Install the wheel with production dependencies only
+        run: |
+          uv export --no-dev --no-emit-workspace --output-file requirements.txt --quiet
+          uv venv production
+          uv pip install --python production --require-hashes --requirement requirements.txt
+          uv pip install --python production --no-deps dist/*.whl
+      # Outside the checkout, so that only the installed package can be found.
+      - name: Import the whole application and read the migrations
+        working-directory: release
+        run: |
+          rm -r src
+          "$GITHUB_WORKSPACE"/production/bin/python -c "
+          import importlib.util, navis
+          from navis.platform.database import import_all_modules
+          assert 'site-packages' in navis.__file__, navis.__file__
+          assert importlib.util.find_spec('pytest') is None
+          import_all_modules(navis)"
+          "$GITHUB_WORKSPACE"/production/bin/alembic heads
+          "$GITHUB_WORKSPACE"/production/bin/navis-admin --help
+      # What people install on their own computers: nothing of the server, and an older Python.
+      - name: Install and run the clients without the server
+        run: |
+          uv build --package navis-sdk --out-dir clients
+          uv build --package navis-cli --out-dir clients
+          for wheel in clients/*.whl; do unzip -Z1 "$wheel" | grep '/licenses/LICENSE$'; done
+          uv export --package navis-cli --no-dev --no-emit-workspace --output-file clients.txt --quiet
+          uv venv --python 3.13 computer
+          uv pip install --python computer --require-hashes --requirement clients.txt
+          uv pip install --python computer --no-deps clients/*.whl
+          cd clients
+          "$GITHUB_WORKSPACE"/computer/bin/navis --help
+          "$GITHUB_WORKSPACE"/computer/bin/python -c "
+          import importlib.util, navis_cli.mcp_server, navis_sdk
+          assert 'site-packages' in navis_sdk.__file__, navis_sdk.__file__
+          for name in ('navis', 'fastapi', 'psycopg', 'sqlalchemy'):
+              assert importlib.util.find_spec(name) is None, name"
+
+  security:
+    name: Security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # fetch all available branches and tags
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Dependency vulnerabilities
+        run: uv audit --preview-features audit-command
+      - name: Secrets in Git history
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="--all" .
+
+  # Contributor checks never substitute for trusted full verification.
+  contributor:
+    name: Contributor checks
+    if: always()
+    needs: [quality, packaging, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: All unprivileged checks succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: test "$RESULTS" = "success success success"
+      - name: Verification scope
+        if: always()
+        run: |
+          echo "## Contributor CI" >> "$GITHUB_STEP_SUMMARY"
+          echo "Quality, packaging and security only. Full Neon integration and benchmark verification were not run." >> "$GITHUB_STEP_SUMMARY"

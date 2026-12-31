@@ -1,0 +1,69 @@
+{
+  "layer": "iam",
+  "capability": "organizations",
+  "scenarios": [
+    {
+      "id": "iam.organizations.create-shared",
+      "title": "Whoever creates an organization is its only member and its owner",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "viktor", "send": "POST /v1/organizations", "body": {"kind": "shared", "name": "Petrov Logistics"}, "save": "petrov", "isolated_from": ["northwind", "contoso", "riverside", "atelier"], "expect": {"status": 201, "body": {"kind": "shared", "name": "Petrov Logistics", "role": "owner"}}},
+        {"as": "viktor", "send": "GET /v1/organizations", "expect": {"status": 200, "body": {"items": [{"id": "{petrov}", "name": "Petrov Logistics", "role": "owner"}]}}},
+        {"as": "viktor", "send": "GET /v1/organizations/{petrov}/members", "expect": {"status": 200, "body": {"items": [{"id": "{viktor}", "role": "owner", "status": "active"}]}}}
+      ]
+    },
+    {
+      "id": "iam.organizations.personal-follows-the-same-rules",
+      "title": "A personal organization can invite people like a shared one",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "elena", "send": "GET /v1/organizations/{atelier}", "expect": {"status": 200, "body": {"kind": "personal", "name": "Marchetti Design Studio", "role": "owner"}}},
+        {"as": "elena", "send": "POST /v1/organizations/{atelier}/invitations", "body": {"role": "member", "user_id": "{viktor}"}, "save": "invitation", "expect": {"status": 201, "body": {"role": "member", "user_id": "{viktor}"}}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{atelier}", "kind": "personal", "role": "member"}}},
+        {"as": "viktor", "send": "PATCH /v1/organizations/{atelier}", "body": {"name": "Petrov Studio"}, "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.organizations.only-own-are-listed",
+      "title": "Someone in two organizations sees both, each with the role held there, and no other",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "nadia", "send": "GET /v1/organizations", "isolated_from": ["contoso", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{northwind}", "name": "Northwind Labs", "role": "member"}, {"id": "{riverside}", "name": "Riverside Community Clinic", "role": "admin"}], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.organizations.role-belongs-to-one-organization",
+      "title": "An admin of one organization is only a member of the other",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "nadia", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Changed"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "nadia", "send": "PATCH /v1/organizations/{riverside}", "body": {"name": "Riverside Health"}, "isolated_from": ["contoso", "atelier"], "expect": {"status": 200, "body": {"id": "{riverside}", "name": "Riverside Health", "role": "admin"}}},
+        {"as": "nadia", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"name": "Northwind Labs", "role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.organizations.rename",
+      "title": "An admin renames the organization and a member sees the new name",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "mei", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Mei's Labs"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Northwind Research"}, "expect": {"status": 200, "body": {"name": "Northwind Research"}}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"name": "Northwind Research"}}}
+      ]
+    },
+    {
+      "id": "iam.organizations.directory",
+      "title": "A member sees all colleagues with their roles, and nobody else",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/members", "isolated_from": ["contoso", "riverside", "atelier"], "expect": {"status": 200, "body": {"items": [
+          {"id": "{priya}", "display_name": "Priya Raman", "role": "owner", "status": "active"},
+          {"id": "{tomas}", "display_name": "Tomás Oliveira", "role": "admin", "status": "active"},
+          {"id": "{mei}", "display_name": "Mei Tanaka", "role": "member", "status": "active"},
+          {"id": "{arjun}", "display_name": "Arjun Mehta", "role": "member", "status": "active"},
+          {"id": "{nadia}", "display_name": "Nadia Haddad", "role": "member", "status": "active"}
+        ]}}}
+      ]
+    }
+  ]
+}

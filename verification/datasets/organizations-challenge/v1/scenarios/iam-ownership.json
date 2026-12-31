@@ -1,0 +1,126 @@
+{
+  "layer": "iam",
+  "capability": "ownership",
+  "scenarios": [
+    {
+      "id": "iam.ownership.last-owner-who-can-act",
+      "title": "An owner whose account is disabled does not count as one who can act",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"operator": "disable human", "on": "{omar}"},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"role": "admin"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"status": "removed"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{dina}"}, "expect": {"status": 200, "body": {"id": "{dina}", "role": "owner"}}},
+        {"as": "olivia", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"role": "admin"}}}
+      ]
+    },
+    {
+      "id": "iam.ownership.suspended-owner",
+      "title": "A suspended owner does not count either, until they are active again",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{omar}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"role": "member"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{omar}"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{omar}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"role": "owner", "status": "active"}}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"role": "admin"}, "expect": {"status": 200, "body": {"role": "admin"}}}
+      ]
+    },
+    {
+      "id": "iam.ownership.disabled-account",
+      "title": "Someone whose account is disabled cannot become an owner in either way",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"operator": "disable human", "on": "{carl}"},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{carl}", "body": {"role": "owner"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{carl}"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    },
+    {
+      "id": "iam.ownership.suspended-member",
+      "title": "A suspended member cannot be appointed owner",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "owner"}, "expect": {"refused": true}},
+        {"as": "eve", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.ownership.appointed-owner",
+      "title": "An appointed owner is a full one, and can outlast those who appointed them",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{dina}", "body": {"role": "owner"}, "expect": {"status": 200, "body": {"id": "{dina}", "role": "owner"}}},
+        {"as": "dina", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"status": "removed"}}},
+        {"as": "olivia", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "dina", "send": "PATCH /v1/organizations/{harbor}/members/{omar}", "body": {"role": "member"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "dina", "send": "PATCH /v1/organizations/{harbor}/members/{dina}", "body": {"status": "removed"}, "expect": {"refused": true}},
+        {"as": "omar", "send": "PATCH /v1/organizations/{harbor}/members/{dina}", "body": {"role": "member"}, "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.ownership.after-the-handover",
+      "title": "Whoever hands over is an admin, who cannot take it back",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{dina}"}, "expect": {"status": 200}},
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{olivia}"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{dina}", "body": {"role": "member"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"role": "owner"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ben}", "body": {"role": "member"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "dina", "send": "PATCH /v1/organizations/{harbor}/members/{olivia}", "body": {"status": "removed"}, "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.ownership.admins-among-themselves",
+      "title": "An admin may change another admin, and may leave",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "inferred": "Admins may remove members who are not owners. That this includes themselves is not said.",
+      "steps": [
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{ben}", "body": {"role": "member"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "ben", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"refused": true}},
+        {"as": "ben", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"role": "member"}, "expect": {"refused": true}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"status": "removed"}}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.ownership.personal-handover",
+      "title": "A personal organization can change hands, and its founder can leave",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "eve", "send": "POST /v1/organizations/{studio}/invitations", "body": {"role": "member", "user_id": "{gus}"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200}},
+        {"as": "eve", "send": "POST /v1/organizations/{studio}/ownership/transfer", "body": {"user_id": "{gus}"}, "expect": {"status": 200, "body": {"id": "{gus}", "role": "owner"}}},
+        {"as": "eve", "send": "PATCH /v1/organizations/{studio}/members/{eve}", "body": {"status": "removed"}, "expect": {"status": 200}},
+        {"as": "eve", "send": "GET /v1/organizations", "isolated_from": ["studio"], "expect": {"status": 200, "body": {"items": [{"id": "{harbor}", "role": "member"}]}}},
+        {"as": "gus", "send": "GET /v1/organizations/{studio}/members", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": [{"id": "{gus}", "role": "owner", "status": "active"}]}}}
+      ]
+    },
+    {
+      "id": "iam.ownership.role-and-status-together",
+      "title": "A role that changes during a suspension counts afterwards",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "inferred": "The API accepts both fields. The text says 'a role or status'.",
+      "steps": [
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{carl}", "body": {"role": "admin", "status": "suspended"}, "expect": {"status": 200, "body": {"role": "admin", "status": "suspended"}}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/invitations", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{carl}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"role": "admin", "status": "active"}}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.ownership.removed-is-final",
+      "title": "Nothing reaches someone who was removed, not even an owner's transfer",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "ana", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"status": "removed"}, "expect": {"status": 200}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "admin"}, "expect": {"refused": true}},
+        {"as": "olivia", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{eve}"}, "expect": {"refused": true}},
+        {"as": "eve", "send": "GET /v1/organizations/{studio}", "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    }
+  ]
+}

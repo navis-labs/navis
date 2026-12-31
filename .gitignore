@@ -1,0 +1,31 @@
+# Secrets and local configuration. Only the example file may be committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+
+# Results of benchmarks that ran here, and the raw files of the external dataset
+verification/results/
+amzn-anon-access-samples*
+amazon+access+samples*

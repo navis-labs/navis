@@ -1,0 +1,56 @@
+{
+  "name": "Amazon Access Samples",
+  "citation": "Montanez, K. (2011). Amazon Access Samples [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5JW2K",
+  "doi": "10.24432/C5JW2K",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "changes": [
+    "This is an adaptation by NavisLabs, not the original, and not endorsed by its authors.",
+    "Sampled: a fixed number of people, with each company and each group in proportion.",
+    "Renumbered: people and companies have numbers of the sample, not the IDs of the source.",
+    "Summarized: access is a group (joins without any, leaves if some was removed, returns if it was given again, otherwise stays) and a rank within the company.",
+    "Left out: all other columns, every single access, and all dates.",
+    "Invented: names, roles, operations and expected answers."
+  ],
+  "files": {
+    "amzn-anon-access-samples-2.0.csv": {
+      "bytes": 4799319987,
+      "sha256": "c84bb14abec7fcfc0bb074a88d653e960b8c73ba68043fab1cd7a17276baa048"
+    },
+    "amzn-anon-access-samples-history-2.0.csv": {
+      "bytes": 44583050,
+      "sha256": "83db6197bd4a205b0fd7b0ce931123f16d98f379a26bdcfa2193be363b54bf17"
+    }
+  },
+  "counts": {
+    "access_entries": 595506,
+    "history_malformed": 0,
+    "history_of_unknown_people": 0,
+    "history_repeated": 12022,
+    "history_rows": 716063,
+    "history_usable": 716063,
+    "history_without_authorization_date": 412,
+    "people": 36063,
+    "people_rows": 36063
+  },
+  "all": {
+    "people": 36063,
+    "companies": 49,
+    "percent": {
+      "joins": 13.0,
+      "leaves": 7.5,
+      "returns": 4.5,
+      "stays": 75.1
+    }
+  },
+  "sample": {
+    "people": 100,
+    "companies": 21,
+    "percent": {
+      "joins": 11.0,
+      "leaves": 9.0,
+      "returns": 3.0,
+      "stays": 77.0
+    }
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "layer": "iam",
+  "capability": "invitations",
+  "scenarios": [
+    {
+      "id": "iam.invitations.join-by-email",
+      "title": "A new colleague joins with an invitation to their address, which works once",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201, "body": {"email": "viktor@example.com", "role": "member", "invited_by": "{tomas}"}}},
+        {"as": "viktor", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{northwind}", "name": "Northwind Labs", "role": "member"}}},
+        {"as": "viktor", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 400, "code": "invalid_invitation"}}
+      ]
+    },
+    {
+      "id": "iam.invitations.join-by-user-id",
+      "title": "Someone joins as an admin with an invitation to their user ID",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "amara", "send": "POST /v1/organizations/{riverside}/invitations", "body": {"role": "admin", "user_id": "{viktor}"}, "save": "invitation", "expect": {"status": 201, "body": {"user_id": "{viktor}", "email": null, "role": "admin"}}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{riverside}", "role": "admin"}}},
+        {"as": "viktor", "send": "GET /v1/organizations", "isolated_from": ["northwind", "contoso", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{riverside}", "role": "admin"}]}}}
+      ]
+    },
+    {
+      "id": "iam.invitations.only-the-recipient",
+      "title": "Someone else who has the token can neither join nor use it up",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "elena", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "wrong_recipient"}},
+        {"as": "elena", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.invitations.unconfirmed-address",
+      "title": "An address that the login provider did not confirm is no evidence",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "noor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"login": "noor", "claims": {"email_verified": false}},
+        {"as": "noor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "verified_email_required"}},
+        {"as": "noor", "send": "GET /v1/organizations", "isolated_from": ["northwind"], "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.invitations.no-owners",
+      "title": "Nobody can be invited as an owner",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "owner", "user_id": "{viktor}"}, "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.invitations.members-do-not-invite",
+      "title": "A member neither invites nor sees who is invited",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "mei", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "user_id": "{viktor}"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/invitations", "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.invitations.list-hides-the-token",
+      "title": "The list of open invitations does not contain their tokens",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "priya", "send": "GET /v1/organizations/{northwind}/invitations", "expect": {"status": 200, "body": {"items": [{"id": "{invitation}", "email": "viktor@example.com", "role": "member"}]}, "absent": ["{invitation.token}"]}}
+      ]
+    },
+    {
+      "id": "iam.invitations.revoked",
+      "title": "A revoked invitation admits nobody and is gone",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "priya", "send": "DELETE /v1/organizations/{northwind}/invitations/{invitation}", "expect": {"status": 204}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind"], "expect": {"status": 400, "code": "invalid_invitation"}},
+        {"as": "priya", "send": "DELETE /v1/organizations/{northwind}/invitations/{invitation}", "expect": {"status": 404, "code": "invitation_not_found"}}
+      ]
+    },
+    {
+      "id": "iam.invitations.expired",
+      "title": "An invitation whose time has passed admits nobody and is not listed",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"operator": "expire invitation", "on": "{invitation}"},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind"], "expect": {"status": 400, "code": "invalid_invitation"}},
+        {"as": "tomas", "send": "GET /v1/organizations/{northwind}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.invitations.author-lost-the-right",
+      "title": "An invitation ends with the rights of the admin who sent it",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "admin", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{tomas}", "body": {"role": "member"}, "expect": {"status": 200}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind"], "expect": {"status": 400, "code": "invalid_invitation"}}
+      ]
+    },
+    {
+      "id": "iam.invitations.one-for-each-recipient",
+      "title": "A recipient has at most one open invitation, and members need none",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "expect": {"status": 201}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "admin", "email": "viktor@example.com"}, "expect": {"status": 409, "code": "already_invited"}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "admin", "user_id": "{mei}"}, "expect": {"status": 409, "code": "already_member"}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.invitations.removed-member-cannot-return",
+      "title": "Someone who was removed cannot come back with an invitation",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{arjun}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"status": "removed"}}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "user_id": "{arjun}"}, "expect": {"status": 409, "code": "membership_removed"}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "email": "arjun@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "arjun", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 409, "code": "membership_removed"}},
+        {"as": "arjun", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    }
+  ]
+}

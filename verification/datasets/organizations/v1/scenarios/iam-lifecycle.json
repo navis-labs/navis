@@ -1,0 +1,89 @@
+{
+  "layer": "iam",
+  "capability": "lifecycle",
+  "scenarios": [
+    {
+      "id": "iam.lifecycle.leave-of-absence",
+      "title": "A suspended member has no access until they are active again",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "mei", "send": "GET /v1/organizations", "isolated_from": ["northwind"], "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "tomas", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 200, "body": {"items": [{"id": "{priya}"}, {"id": "{tomas}"}, {"id": "{mei}", "status": "suspended"}, {"id": "{arjun}"}, {"id": "{nadia}"}]}}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"status": "active"}}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.departure",
+      "title": "A removed member is gone from the directory and cannot be restored",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{arjun}", "body": {"status": "removed"}, "expect": {"status": 200, "body": {"status": "removed"}}},
+        {"as": "arjun", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 200, "body": {"items": [{"id": "{priya}"}, {"id": "{tomas}"}, {"id": "{mei}"}, {"id": "{nadia}"}]}}},
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{arjun}", "body": {"status": "active"}, "expect": {"status": 404, "code": "member_not_found"}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.departure-from-one-of-two",
+      "title": "Leaving one organization changes nothing in the other",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{nadia}", "body": {"status": "removed"}, "isolated_from": ["contoso", "atelier"], "expect": {"status": 200}},
+        {"as": "nadia", "send": "GET /v1/organizations", "isolated_from": ["northwind"], "expect": {"status": 200, "body": {"items": [{"id": "{riverside}", "role": "admin"}]}}},
+        {"as": "nadia", "send": "GET /v1/organizations/{riverside}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.organization-suspended",
+      "title": "A suspended organization is closed to humans and agents until it is undone, others are not",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "setup": ["agents"],
+      "steps": [
+        {"operator": "suspend organization", "on": "{contoso}"},
+        {"as": "jonas", "send": "GET /v1/organizations/{contoso}", "isolated_from": ["contoso"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "GET /v1/organizations", "isolated_from": ["contoso"], "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "fleet_agent", "send": "GET /v1/organizations/{contoso}", "isolated_from": ["contoso"], "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}},
+        {"operator": "resume organization", "on": "{contoso}"},
+        {"as": "jonas", "send": "GET /v1/organizations/{contoso}", "expect": {"status": 200, "body": {"role": "owner"}}},
+        {"as": "fleet_agent", "send": "GET /v1/organizations/{contoso}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.account-disabled",
+      "title": "Disabling a human ends their session and what they issued, even after it is undone",
+      "rule": "docs/architecture/identity-and-access.md#login",
+      "setup": ["agents"],
+      "steps": [
+        {"operator": "disable human", "on": "{tomas}"},
+        {"as": "tomas", "send": "GET /v1/me", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"operator": "enable human", "on": "{tomas}"},
+        {"as": "tomas", "send": "GET /v1/me", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"login": "tomas"},
+        {"as": "tomas", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "admin"}}}
+      ]
+    },
+    {
+      "id": "iam.lifecycle.work-outlives-its-author",
+      "title": "Someone joins, is promoted, sets up an agent and leaves; the organization keeps the agent",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "steps": [
+        {"as": "amara", "send": "POST /v1/organizations/{riverside}/invitations", "body": {"role": "member", "email": "viktor@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "viktor", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "amara", "send": "PATCH /v1/organizations/{riverside}/members/{viktor}", "body": {"role": "admin"}, "expect": {"status": 200, "body": {"role": "admin"}}},
+        {"as": "viktor", "send": "POST /v1/organizations/{riverside}/agents", "body": {"name": "Rota Planner", "permissions": ["organization:read", "members:read"]}, "save": "planner", "expect": {"status": 201, "body": {"created_by": "{viktor}"}}},
+        {"as": "viktor", "send": "POST /v1/organizations/{riverside}/agents/{planner}/credentials", "body": {"permissions": ["members:read"], "expires_in_seconds": 3600}, "save": "first_key", "expect": {"status": 201}},
+        {"as": "first_key", "send": "GET /v1/organizations/{riverside}/members", "expect": {"status": 200, "body": {"items": [{"id": "{amara}"}, {"id": "{nadia}"}, {"id": "{leila}"}, {"id": "{samuel}"}, {"id": "{viktor}", "role": "admin"}]}}},
+        {"as": "amara", "send": "PATCH /v1/organizations/{riverside}/members/{viktor}", "body": {"status": "removed"}, "expect": {"status": 200}},
+        {"as": "first_key", "send": "GET /v1/organizations/{riverside}/members", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "amara", "send": "POST /v1/organizations/{riverside}/agents/{planner}/credentials", "body": {"permissions": ["members:read"], "expires_in_seconds": 3600}, "save": "second_key", "expect": {"status": 201}},
+        {"as": "second_key", "send": "GET /v1/organizations/{riverside}/members", "expect": {"status": 200, "body": {"items": [{"id": "{amara}"}, {"id": "{nadia}"}, {"id": "{leila}"}, {"id": "{samuel}"}]}}}
+      ]
+    }
+  ]
+}

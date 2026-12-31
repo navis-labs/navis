@@ -1,0 +1,169 @@
+{
+  "layer": "iam",
+  "capability": "identity",
+  "scenarios": [
+    {
+      "id": "iam.identity.01",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p001", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p001}", "type": "human", "display_name": "Person 001", "access": null}}},
+        {"as": "p002", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p002}", "type": "human", "display_name": "Person 002", "access": null}}},
+        {"as": "p003", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p003}", "type": "human", "display_name": "Person 003", "access": null}}},
+        {"as": "p004", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p004}", "type": "human", "display_name": "Person 004", "access": null}}},
+        {"as": "p005", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p005}", "type": "human", "display_name": "Person 005", "access": null}}},
+        {"as": "p006", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p006}", "type": "human", "display_name": "Person 006", "access": null}}},
+        {"as": "p007", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p007}", "type": "human", "display_name": "Person 007", "access": null}}},
+        {"as": "p008", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p008}", "type": "human", "display_name": "Person 008", "access": null}}},
+        {"as": "p009", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p009}", "type": "human", "display_name": "Person 009", "access": null}}},
+        {"as": "p010", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p010}", "type": "human", "display_name": "Person 010", "access": null}}},
+        {"as": "p011", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p011}", "type": "human", "display_name": "Person 011", "access": null}}},
+        {"as": "p012", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p012}", "type": "human", "display_name": "Person 012", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.02",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p013", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p013}", "type": "human", "display_name": "Person 013", "access": null}}},
+        {"as": "p014", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p014}", "type": "human", "display_name": "Person 014", "access": null}}},
+        {"as": "p015", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p015}", "type": "human", "display_name": "Person 015", "access": null}}},
+        {"as": "p016", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p016}", "type": "human", "display_name": "Person 016", "access": null}}},
+        {"as": "p017", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p017}", "type": "human", "display_name": "Person 017", "access": null}}},
+        {"as": "p018", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p018}", "type": "human", "display_name": "Person 018", "access": null}}},
+        {"as": "p019", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p019}", "type": "human", "display_name": "Person 019", "access": null}}},
+        {"as": "p020", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p020}", "type": "human", "display_name": "Person 020", "access": null}}},
+        {"as": "p021", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p021}", "type": "human", "display_name": "Person 021", "access": null}}},
+        {"as": "p022", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p022}", "type": "human", "display_name": "Person 022", "access": null}}},
+        {"as": "p023", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p023}", "type": "human", "display_name": "Person 023", "access": null}}},
+        {"as": "p024", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p024}", "type": "human", "display_name": "Person 024", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.03",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p025", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p025}", "type": "human", "display_name": "Person 025", "access": null}}},
+        {"as": "p026", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p026}", "type": "human", "display_name": "Person 026", "access": null}}},
+        {"as": "p027", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p027}", "type": "human", "display_name": "Person 027", "access": null}}},
+        {"as": "p028", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p028}", "type": "human", "display_name": "Person 028", "access": null}}},
+        {"as": "p029", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p029}", "type": "human", "display_name": "Person 029", "access": null}}},
+        {"as": "p030", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p030}", "type": "human", "display_name": "Person 030", "access": null}}},
+        {"as": "p031", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p031}", "type": "human", "display_name": "Person 031", "access": null}}},
+        {"as": "p032", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p032}", "type": "human", "display_name": "Person 032", "access": null}}},
+        {"as": "p033", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p033}", "type": "human", "display_name": "Person 033", "access": null}}},
+        {"as": "p034", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p034}", "type": "human", "display_name": "Person 034", "access": null}}},
+        {"as": "p035", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p035}", "type": "human", "display_name": "Person 035", "access": null}}},
+        {"as": "p036", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p036}", "type": "human", "display_name": "Person 036", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.04",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p037", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p037}", "type": "human", "display_name": "Person 037", "access": null}}},
+        {"as": "p038", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p038}", "type": "human", "display_name": "Person 038", "access": null}}},
+        {"as": "p039", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p039}", "type": "human", "display_name": "Person 039", "access": null}}},
+        {"as": "p040", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p040}", "type": "human", "display_name": "Person 040", "access": null}}},
+        {"as": "p041", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p041}", "type": "human", "display_name": "Person 041", "access": null}}},
+        {"as": "p042", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p042}", "type": "human", "display_name": "Person 042", "access": null}}},
+        {"as": "p043", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p043}", "type": "human", "display_name": "Person 043", "access": null}}},
+        {"as": "p044", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p044}", "type": "human", "display_name": "Person 044", "access": null}}},
+        {"as": "p045", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p045}", "type": "human", "display_name": "Person 045", "access": null}}},
+        {"as": "p046", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p046}", "type": "human", "display_name": "Person 046", "access": null}}},
+        {"as": "p047", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p047}", "type": "human", "display_name": "Person 047", "access": null}}},
+        {"as": "p048", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p048}", "type": "human", "display_name": "Person 048", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.05",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p049", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p049}", "type": "human", "display_name": "Person 049", "access": null}}},
+        {"as": "p050", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p050}", "type": "human", "display_name": "Person 050", "access": null}}},
+        {"as": "p051", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p051}", "type": "human", "display_name": "Person 051", "access": null}}},
+        {"as": "p052", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p052}", "type": "human", "display_name": "Person 052", "access": null}}},
+        {"as": "p053", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p053}", "type": "human", "display_name": "Person 053", "access": null}}},
+        {"as": "p054", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p054}", "type": "human", "display_name": "Person 054", "access": null}}},
+        {"as": "p055", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p055}", "type": "human", "display_name": "Person 055", "access": null}}},
+        {"as": "p056", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p056}", "type": "human", "display_name": "Person 056", "access": null}}},
+        {"as": "p057", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p057}", "type": "human", "display_name": "Person 057", "access": null}}},
+        {"as": "p058", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p058}", "type": "human", "display_name": "Person 058", "access": null}}},
+        {"as": "p059", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p059}", "type": "human", "display_name": "Person 059", "access": null}}},
+        {"as": "p060", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p060}", "type": "human", "display_name": "Person 060", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.06",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p061", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p061}", "type": "human", "display_name": "Person 061", "access": null}}},
+        {"as": "p062", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p062}", "type": "human", "display_name": "Person 062", "access": null}}},
+        {"as": "p063", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p063}", "type": "human", "display_name": "Person 063", "access": null}}},
+        {"as": "p064", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p064}", "type": "human", "display_name": "Person 064", "access": null}}},
+        {"as": "p065", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p065}", "type": "human", "display_name": "Person 065", "access": null}}},
+        {"as": "p066", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p066}", "type": "human", "display_name": "Person 066", "access": null}}},
+        {"as": "p067", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p067}", "type": "human", "display_name": "Person 067", "access": null}}},
+        {"as": "p068", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p068}", "type": "human", "display_name": "Person 068", "access": null}}},
+        {"as": "p069", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p069}", "type": "human", "display_name": "Person 069", "access": null}}},
+        {"as": "p070", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p070}", "type": "human", "display_name": "Person 070", "access": null}}},
+        {"as": "p071", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p071}", "type": "human", "display_name": "Person 071", "access": null}}},
+        {"as": "p072", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p072}", "type": "human", "display_name": "Person 072", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.07",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p073", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p073}", "type": "human", "display_name": "Person 073", "access": null}}},
+        {"as": "p074", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p074}", "type": "human", "display_name": "Person 074", "access": null}}},
+        {"as": "p075", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p075}", "type": "human", "display_name": "Person 075", "access": null}}},
+        {"as": "p076", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p076}", "type": "human", "display_name": "Person 076", "access": null}}},
+        {"as": "p077", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p077}", "type": "human", "display_name": "Person 077", "access": null}}},
+        {"as": "p078", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p078}", "type": "human", "display_name": "Person 078", "access": null}}},
+        {"as": "p079", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p079}", "type": "human", "display_name": "Person 079", "access": null}}},
+        {"as": "p080", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p080}", "type": "human", "display_name": "Person 080", "access": null}}},
+        {"as": "p081", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p081}", "type": "human", "display_name": "Person 081", "access": null}}},
+        {"as": "p082", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p082}", "type": "human", "display_name": "Person 082", "access": null}}},
+        {"as": "p083", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p083}", "type": "human", "display_name": "Person 083", "access": null}}},
+        {"as": "p084", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p084}", "type": "human", "display_name": "Person 084", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.08",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p085", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p085}", "type": "human", "display_name": "Person 085", "access": null}}},
+        {"as": "p086", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p086}", "type": "human", "display_name": "Person 086", "access": null}}},
+        {"as": "p087", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p087}", "type": "human", "display_name": "Person 087", "access": null}}},
+        {"as": "p088", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p088}", "type": "human", "display_name": "Person 088", "access": null}}},
+        {"as": "p089", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p089}", "type": "human", "display_name": "Person 089", "access": null}}},
+        {"as": "p090", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p090}", "type": "human", "display_name": "Person 090", "access": null}}},
+        {"as": "p091", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p091}", "type": "human", "display_name": "Person 091", "access": null}}},
+        {"as": "p092", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p092}", "type": "human", "display_name": "Person 092", "access": null}}},
+        {"as": "p093", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p093}", "type": "human", "display_name": "Person 093", "access": null}}},
+        {"as": "p094", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p094}", "type": "human", "display_name": "Person 094", "access": null}}},
+        {"as": "p095", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p095}", "type": "human", "display_name": "Person 095", "access": null}}},
+        {"as": "p096", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p096}", "type": "human", "display_name": "Person 096", "access": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.09",
+      "title": "Everyone is recognized as themselves",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "steps": [
+        {"as": "p097", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p097}", "type": "human", "display_name": "Person 097", "access": null}}},
+        {"as": "p098", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p098}", "type": "human", "display_name": "Person 098", "access": null}}},
+        {"as": "p099", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p099}", "type": "human", "display_name": "Person 099", "access": null}}},
+        {"as": "p100", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{p100}", "type": "human", "display_name": "Person 100", "access": null}}}
+      ]
+    }
+  ]
+}

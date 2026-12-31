@@ -1,0 +1,158 @@
+[project]
+name = "navis"
+version = "0.1.0"
+description = "NavisLabs Backend 2.0: organizational intelligence infrastructure"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14,<3.15"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = [
+    "alembic>=1.20.1",
+    "authlib>=1.10.0",
+    "fastapi>=0.168.0",
+    "httpx2>=2.18.4",
+    "joserfc>=1.8.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn>=0.56.0",
+]
+
+[project.scripts]
+navis-admin = "navis.app.admin:main"
+navis-api = "navis.app.server:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# The wheel is the application. The source archive also carries what the release step needs.
+source-include = ["alembic.ini", "migrations/**"]
+
+[tool.uv]
+required-version = ">=0.13.15"
+
+# What runs on other people's computers. It never needs the server's code or dependencies.
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+navis-cli = { workspace = true }
+navis-sdk = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "navis-cli",
+    "navis-sdk",
+    "packaging>=26.4",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-timeout>=2.4.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "packages/*/src"]
+
+[tool.ruff.per-file-target-version]
+"packages/**" = "py313"
+# GitHub's runners start these with their own Python.
+"verification/**" = "py312"
+
+[tool.ruff.lint]
+select = [
+    "A", "ARG", "ASYNC", "B", "BLE", "C4", "DTZ", "E", "ERA", "F", "G", "I", "LOG",
+    "N", "PERF", "PT", "PTH", "RET", "RUF", "S", "SIM", "T20", "TID", "UP", "W",
+]
+# A005: names such as platform.logging are part of the agreed structure.
+# ARG003: overridden framework hooks must keep their full signature.
+ignore = ["A005", "ARG003"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use asserts, fake credentials and fixed subprocess commands.
+"tests/**" = ["S101", "S105", "S106", "S603", "S607"]
+
+# It starts fixed local commands, with a password that only its own cluster knows.
+"benchmarks/**" = ["S603", "S607", "T20"]
+
+# What these print is their purpose.
+"src/navis/app/admin.py" = ["T20"]
+"packages/cli/src/navis_cli/main.py" = ["T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["navis", "navis_cli", "navis_sdk", "tests", "verification"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.pyright]
+include = ["src", "packages", "tests", "migrations", "benchmarks", "verification"]
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+extraPaths = ["src", "packages/cli/src", "packages/sdk/src"]
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+# Short tracebacks omit the arguments of failed calls, which can include credentials.
+addopts = ["-ra", "--strict-config", "--strict-markers", "--import-mode=importlib", "--tb=short"]
+pythonpath = ["."]
+xfail_strict = true
+filterwarnings = ["error"]
+asyncio_mode = "auto"
+# Most tests take under 30 seconds even far away from the database, so this one is stuck.
+timeout = "60"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.importlinter]
+root_packages = ["navis", "navis_cli", "navis_sdk"]
+
+# `exhaustive` makes a new top-level module fail until its place is declared here.
+[[tool.importlinter.contracts]]
+id = "modules"
+name = "Modules depend only downwards, with app as the composition root"
+type = "layers"
+containers = ["navis"]
+layers = ["app", "iam", "platform"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "platform"
+name = "Platform packages depend only downwards"
+type = "layers"
+containers = ["navis.platform"]
+layers = ["health", "middleware", "errors", "database", "logging", "config"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "iam"
+name = "Other modules use IAM only through its api"
+type = "protected"
+protected_modules = ["navis.iam"]
+allowed_importers = []
+ignore_imports = ["navis.** -> navis.iam.api"]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "acyclic"
+name = "No import cycles at any level"
+type = "acyclic_siblings"
+ancestors = ["navis", "navis_cli", "navis_sdk"]
+
+[[tool.importlinter.contracts]]
+id = "clients"
+name = "Clients and the server share only the HTTP API"
+type = "independence"
+modules = ["navis", "navis_cli", "navis_sdk"]
+ignore_imports = ["navis_cli.** -> navis_sdk"]

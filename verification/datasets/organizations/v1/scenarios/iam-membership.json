@@ -1,0 +1,89 @@
+{
+  "layer": "iam",
+  "capability": "membership",
+  "scenarios": [
+    {
+      "id": "iam.membership.members-manage-nobody",
+      "title": "A member changes neither colleagues nor their own role",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "mei", "send": "PATCH /v1/organizations/{northwind}/members/{arjun}", "body": {"role": "admin"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "mei", "send": "PATCH /v1/organizations/{northwind}/members/{arjun}", "body": {"status": "removed"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "mei", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"role": "owner"}, "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.membership.promotion",
+      "title": "An admin promotes a member, who can then do what admins can",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/invitations", "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"role": "admin"}, "expect": {"status": 200, "body": {"id": "{mei}", "role": "admin", "status": "active"}}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.membership.demotion",
+      "title": "A demoted admin loses the rights of an admin at once",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{tomas}", "body": {"role": "member"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Changed"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.membership.admins-cannot-change-owners",
+      "title": "An admin neither changes an owner nor appoints one",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{priya}", "body": {"status": "removed"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{priya}", "body": {"role": "member"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"role": "owner"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/members/{tomas}", "body": {"role": "owner"}, "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.membership.last-owner-stays",
+      "title": "The only owner cannot step down, be suspended or leave",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{priya}", "body": {"role": "admin"}, "expect": {"status": 409, "code": "last_owner"}},
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{priya}", "body": {"status": "suspended"}, "expect": {"status": 409, "code": "last_owner"}},
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{priya}", "body": {"status": "removed"}, "expect": {"status": 409, "code": "last_owner"}}
+      ]
+    },
+    {
+      "id": "iam.membership.two-owners",
+      "title": "One of two owners can demote the other, and then has to stay",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "ingrid", "send": "PATCH /v1/organizations/{contoso}/members/{jonas}", "body": {"role": "admin"}, "expect": {"status": 200, "body": {"id": "{jonas}", "role": "admin"}}},
+        {"as": "jonas", "send": "PATCH /v1/organizations/{contoso}/members/{ingrid}", "body": {"role": "member"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "ingrid", "send": "PATCH /v1/organizations/{contoso}/members/{ingrid}", "body": {"role": "member"}, "expect": {"status": 409, "code": "last_owner"}}
+      ]
+    },
+    {
+      "id": "iam.membership.ownership-transfer",
+      "title": "An owner hands over to a member and becomes an admin",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/ownership/transfer", "body": {"user_id": "{tomas}"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/ownership/transfer", "body": {"user_id": "{mei}"}, "expect": {"status": 200, "body": {"id": "{mei}", "role": "owner", "status": "active"}}},
+        {"as": "priya", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "admin"}}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    },
+    {
+      "id": "iam.membership.transfer-needs-an-active-member",
+      "title": "Ownership goes neither to an outsider, nor to a suspended member, nor to oneself",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/ownership/transfer", "body": {"user_id": "{viktor}"}, "expect": {"status": 404, "code": "member_not_found"}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/ownership/transfer", "body": {"user_id": "{priya}"}, "expect": {"status": 409, "code": "member_not_eligible"}},
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/ownership/transfer", "body": {"user_id": "{mei}"}, "expect": {"status": 409, "code": "member_not_eligible"}}
+      ]
+    }
+  ]
+}

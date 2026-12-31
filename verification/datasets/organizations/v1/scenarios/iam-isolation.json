@@ -1,0 +1,98 @@
+{
+  "layer": "iam",
+  "capability": "isolation",
+  "scenarios": [
+    {
+      "id": "iam.isolation.owner-of-another-organization",
+      "title": "The owner of one organization reads and changes nothing in another",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "jonas", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "GET /v1/organizations/{northwind}/members", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "GET /v1/organizations/{northwind}/agents", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Contoso Labs"}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"status": "removed"}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "admin", "user_id": "{jonas}"}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "POST /v1/organizations/{northwind}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.person-without-an-organization",
+      "title": "Someone who belongs nowhere finds nothing and enters nowhere",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "viktor", "send": "GET /v1/organizations", "isolated_from": ["northwind", "contoso", "riverside", "atelier"], "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "viktor", "send": "GET /v1/organizations/{riverside}/members", "isolated_from": ["riverside"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "viktor", "send": "GET /v1/organizations/{atelier}", "isolated_from": ["atelier"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.existence-is-not-revealed",
+      "title": "An organization that exists and one that does not are refused alike",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "jonas", "send": "GET /v1/organizations/{riverside}", "isolated_from": ["riverside"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "jonas", "send": "GET /v1/organizations/00000000-0000-4000-8000-000000000000", "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.agent-stays-home",
+      "title": "An agent cannot enter another organization, whatever it may do in its own",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "fleet_agent", "send": "GET /v1/organizations/{contoso}/members", "isolated_from": ["northwind", "riverside", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{jonas}"}, {"id": "{ingrid}"}, {"id": "{lucas}"}]}}},
+        {"as": "fleet_agent", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "fleet_agent", "send": "GET /v1/organizations/{northwind}/members", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{contoso}", "isolated_from": ["contoso"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.credential-opens-one-organization",
+      "title": "A credential opens only its organization, even if its human belongs to two",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "nadia", "send": "POST /v1/organizations/{northwind}/credentials", "body": {"permissions": ["organization:read", "members:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201}},
+        {"as": "laptop", "send": "GET /v1/organizations", "isolated_from": ["riverside", "contoso", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{northwind}", "role": "member"}]}}},
+        {"as": "laptop", "send": "GET /v1/organizations/{riverside}", "isolated_from": ["riverside"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "laptop", "send": "GET /v1/organizations/{riverside}/members", "isolated_from": ["riverside"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.foreign-people-through-ones-own",
+      "title": "People of another organization cannot be reached by naming one's own",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "jonas", "send": "PATCH /v1/organizations/{contoso}/members/{mei}", "body": {"role": "member"}, "isolated_from": ["northwind"], "expect": {"status": 404, "code": "member_not_found"}},
+        {"as": "jonas", "send": "POST /v1/organizations/{contoso}/ownership/transfer", "body": {"user_id": "{mei}"}, "isolated_from": ["northwind"], "expect": {"status": 404, "code": "member_not_found"}},
+        {"as": "nadia", "send": "PATCH /v1/organizations/{riverside}/members/{arjun}", "body": {"status": "removed"}, "expect": {"status": 404, "code": "member_not_found"}}
+      ]
+    },
+    {
+      "id": "iam.isolation.foreign-agents-through-ones-own",
+      "title": "Agents and invitations of another organization do not exist in one's own",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "jonas", "send": "GET /v1/organizations/{contoso}/agents/{release_agent}", "isolated_from": ["northwind"], "expect": {"status": 404, "code": "agent_not_found"}},
+        {"as": "jonas", "send": "PATCH /v1/organizations/{contoso}/agents/{release_agent}", "body": {"status": "suspended"}, "isolated_from": ["northwind"], "expect": {"status": 404, "code": "agent_not_found"}},
+        {"as": "jonas", "send": "POST /v1/organizations/{contoso}/agents/{release_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "isolated_from": ["northwind"], "expect": {"status": 404, "code": "agent_not_found"}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "user_id": "{viktor}"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "jonas", "send": "DELETE /v1/organizations/{contoso}/invitations/{invitation}", "isolated_from": ["northwind"], "expect": {"status": 404, "code": "invitation_not_found"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.isolation.joining-one-opens-one",
+      "title": "Joining an organization gives access to that one only",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "amara", "send": "POST /v1/organizations/{riverside}/invitations", "body": {"role": "member", "user_id": "{jonas}"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "jonas", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["northwind", "atelier"], "expect": {"status": 200, "body": {"id": "{riverside}", "role": "member"}}},
+        {"as": "jonas", "send": "GET /v1/organizations", "isolated_from": ["northwind", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{contoso}", "role": "owner"}, {"id": "{riverside}", "role": "member"}]}}},
+        {"as": "jonas", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}},
+        {"as": "amara", "send": "GET /v1/organizations/{contoso}", "isolated_from": ["contoso"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    }
+  ]
+}

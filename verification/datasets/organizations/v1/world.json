@@ -1,0 +1,53 @@
+{
+  "people": {
+    "priya": {"name": "Priya Raman"},
+    "tomas": {"name": "Tomás Oliveira"},
+    "mei": {"name": "Mei Tanaka"},
+    "arjun": {"name": "Arjun Mehta"},
+    "nadia": {"name": "Nadia Haddad"},
+    "jonas": {"name": "Jonas Lindqvist"},
+    "ingrid": {"name": "Ingrid Solberg"},
+    "lucas": {"name": "Lucas Ferreira"},
+    "amara": {"name": "Amara Okafor"},
+    "leila": {"name": "Leila Rahimi"},
+    "samuel": {"name": "Samuel Whitlock"},
+    "elena": {"name": "Elena Marchetti"},
+    "viktor": {"name": "Viktor Petrov"},
+    "noor": {"name": "Noor Siddiqui", "has_account": false}
+  },
+  "organizations": {
+    "northwind": {
+      "name": "Northwind Labs",
+      "kind": "shared",
+      "about": "A software company with every role, and agents for internal work",
+      "members": {"priya": "owner", "tomas": "admin", "mei": "member", "arjun": "member", "nadia": "member"},
+      "agents": {
+        "release_agent": {"name": "Release Assistant", "registered_by": "tomas", "permissions": ["organization:read", "members:read"]},
+        "status_agent": {"name": "Status Page Agent", "registered_by": "priya", "permissions": ["organization:read"]}
+      }
+    },
+    "contoso": {
+      "name": "Contoso Robotics",
+      "kind": "shared",
+      "about": "A manufacturer with two owners",
+      "members": {"jonas": "owner", "ingrid": "owner", "lucas": "member"},
+      "agents": {
+        "fleet_agent": {"name": "Fleet Reporter", "registered_by": "jonas", "permissions": ["organization:read", "members:read"]}
+      }
+    },
+    "riverside": {
+      "name": "Riverside Community Clinic",
+      "kind": "shared",
+      "about": "A clinic that works without any agent. Its admin is only a member at Northwind",
+      "members": {"amara": "owner", "nadia": "admin", "leila": "member", "samuel": "member"},
+      "agents": {}
+    },
+    "atelier": {
+      "name": "Marchetti Design Studio",
+      "kind": "personal",
+      "about": "The personal organization of one person",
+      "members": {"elena": "owner"},
+      "agents": {}
+    }
+  }
+}

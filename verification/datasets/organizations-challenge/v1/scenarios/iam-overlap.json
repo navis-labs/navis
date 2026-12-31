@@ -1,0 +1,77 @@
+{
+  "layer": "iam",
+  "capability": "overlap",
+  "scenarios": [
+    {
+      "id": "iam.overlap.roles-do-not-travel",
+      "title": "The owner of one organization is only a member of the other, and an admin likewise",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "steps": [
+        {"as": "carl", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "admin"}, "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/ownership/transfer", "body": {"user_id": "{carl}"}, "expect": {"refused": true}},
+        {"as": "carl", "send": "PATCH /v1/organizations/{quarry}", "body": {"name": "Quarry Freight"}, "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"name": "Quarry Freight", "role": "owner"}}},
+        {"as": "ana", "send": "GET /v1/organizations/{quarry}/invitations", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/invitations", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.overlap.suspended-in-one",
+      "title": "A suspension in one organization ends nothing that belongs to the other",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "dina", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "harbor_key", "expect": {"status": 201}},
+        {"as": "dina", "send": "POST /v1/organizations/{quarry}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "quarry_key", "expect": {"status": 201}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{dina}", "body": {"status": "suspended"}, "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "harbor_key", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "quarry_key", "send": "GET /v1/organizations/{quarry}", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"id": "{quarry}", "role": "admin"}}},
+        {"as": "route_agent", "send": "GET /v1/organizations/{quarry}/members", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": [{"id": "{carl}"}, {"id": "{dina}"}, {"id": "{ana}"}, {"id": "{faye}"}]}}},
+        {"as": "dina", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "dina", "send": "PATCH /v1/organizations/{quarry}", "body": {"name": "Quarry Freight"}, "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"role": "admin"}}}
+      ]
+    },
+    {
+      "id": "iam.overlap.removed-from-one",
+      "title": "Someone who leaves one organization and rises in the other gets nothing back",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "removed"}, "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"status": "removed"}}},
+        {"as": "intake_agent", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "ana", "send": "GET /v1/organizations", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": [{"id": "{quarry}", "role": "member"}], "next": null}}},
+        {"as": "carl", "send": "PATCH /v1/organizations/{quarry}/members/{ana}", "body": {"role": "admin"}, "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"role": "admin", "status": "active"}}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/agents", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "ana", "send": "GET /v1/organizations/{quarry}/invitations", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.overlap.one-organization-suspended",
+      "title": "A suspended organization accepts no change, and its people keep their other one",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "inferred": "The documents say that agent credentials return with the organization. For human credentials they only say that these work like an agent's.",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{quarry}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "quarry_key", "expect": {"status": 201}},
+        {"operator": "suspend organization", "on": "{quarry}"},
+        {"as": "carl", "send": "PATCH /v1/organizations/{quarry}", "body": {"name": "Changed"}, "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"as": "carl", "send": "PATCH /v1/organizations/{quarry}/members/{faye}", "body": {"role": "admin"}, "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"as": "carl", "send": "GET /v1/organizations", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"items": [{"id": "{harbor}", "role": "member"}], "next": null}}},
+        {"as": "quarry_key", "send": "GET /v1/organizations/{quarry}", "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"operator": "resume organization", "on": "{quarry}"},
+        {"as": "quarry_key", "send": "GET /v1/organizations/{quarry}", "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "carl", "send": "GET /v1/organizations/{quarry}", "expect": {"status": 200, "body": {"role": "owner"}}}
+      ]
+    },
+    {
+      "id": "iam.overlap.own-credential-elsewhere",
+      "title": "A credential for one organization cannot be revoked or listed through the other",
+      "rule": "docs/architecture/identity-and-access.md#human-credentials",
+      "steps": [
+        {"as": "carl", "send": "POST /v1/organizations/{harbor}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "harbor_key", "expect": {"status": 201}},
+        {"as": "carl", "send": "DELETE /v1/organizations/{quarry}/credentials/{harbor_key}", "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "carl", "send": "GET /v1/organizations/{quarry}/credentials", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "harbor_key", "send": "GET /v1/organizations/{quarry}/credentials", "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"as": "harbor_key", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    }
+  ]
+}

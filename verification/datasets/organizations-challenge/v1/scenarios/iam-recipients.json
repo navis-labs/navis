@@ -1,0 +1,154 @@
+{
+  "layer": "iam",
+  "capability": "recipients",
+  "scenarios": [
+    {
+      "id": "iam.recipients.address-in-capitals",
+      "title": "The case of an address does not matter",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "email": "Gus@Example.COM"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{harbor}", "role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.not-an-ascii-address",
+      "title": "An address that cannot be compared is not invited",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "email": "güs@example.com"}, "expect": {"refused": true}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.one-recipient",
+      "title": "An invitation names an address or a person, not both and not nobody",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "inferred": "The text says 'an email or a user_id'. That both together are refused is not said.",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "email": "gus@example.com", "user_id": "{gus}"}, "expect": {"refused": true}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member"}, "expect": {"refused": true}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.second-offer-does-not-promote",
+      "title": "Someone who joined as a member cannot use another invitation to become an admin",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "inferred": "That a person can have one offer by ID and one by address is not said. That neither changes an existing membership is.",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "user_id": "{gus}"}, "save": "by_id", "expect": {"status": 201}},
+        {"as": "ben", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "admin", "email": "gus@example.com"}, "save": "by_email", "expect": {"status": 201}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{by_id.token}"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{by_email.token}"}, "expect": {"refused": true}},
+        {"as": "gus", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "gus", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.recipients.suspended-member-stays-out",
+      "title": "A suspended member cannot come back with an invitation",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "inferred": "That the invitation can be sent at all is not said. That it changes no existing membership is.",
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{carl}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "admin", "email": "carl@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "carl", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.recipients.author-suspended",
+      "title": "An invitation stops when its author is suspended",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "admin", "email": "gus@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{ana}", "body": {"status": "suspended"}, "expect": {"status": 200}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "gus", "send": "GET /v1/organizations", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": []}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.author-disabled",
+      "title": "An invitation stops when an operator disables its author",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "user_id": "{gus}"}, "save": "invitation", "expect": {"status": 201}},
+        {"operator": "disable human", "on": "{ana}"},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "gus", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.recipients.author-still-an-admin",
+      "title": "An owner who becomes an admin is still a valid author",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "omar", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "admin", "email": "gus@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{omar}", "body": {"role": "admin"}, "expect": {"status": 200}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"role": "admin"}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.organization-suspended",
+      "title": "Nobody joins a suspended organization, and the invitation waits",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "inferred": "That the invitation works again afterwards follows from its lifetime, and is not said.",
+      "steps": [
+        {"as": "dina", "send": "POST /v1/organizations/{quarry}/invitations", "body": {"role": "member", "email": "gus@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"operator": "suspend organization", "on": "{quarry}"},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"operator": "resume organization", "on": "{quarry}"},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{quarry}", "role": "member"}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.replaced",
+      "title": "A replaced invitation is dead, its successor counts, and nothing of it remains in the list",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "admin", "email": "gus@example.com"}, "save": "old", "expect": {"status": 201}},
+        {"as": "ben", "send": "DELETE /v1/organizations/{harbor}/invitations/{old}", "expect": {"status": 204}},
+        {"as": "ben", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "email": "gus@example.com"}, "save": "new", "expect": {"status": 201}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{old.token}"}, "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "gus", "send": "POST /v1/invitations/accept", "body": {"token": "{new.token}"}, "expect": {"status": 200, "body": {"role": "member"}}},
+        {"as": "ana", "send": "GET /v1/organizations/{harbor}/invitations", "expect": {"status": 200, "body": {"items": [], "next": null}, "absent": ["gus@example.com"]}}
+      ]
+    },
+    {
+      "id": "iam.recipients.unknown-person",
+      "title": "Inviting an ID does not reveal whether it exists, and nobody else can use it",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "user_id": "00000000-0000-4000-8000-000000000000"}, "expect": {"status": 201}},
+        {"as": "ana", "send": "POST /v1/organizations/{harbor}/invitations", "body": {"role": "member", "user_id": "{gus}"}, "save": "invitation", "expect": {"status": 201}},
+        {"as": "faye", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["harbor"], "expect": {"refused": true}},
+        {"as": "faye", "send": "GET /v1/organizations/{harbor}", "isolated_from": ["harbor"], "expect": {"refused": true}}
+      ]
+    },
+    {
+      "id": "iam.recipients.first-login",
+      "title": "Someone without an account logs in for the first time and joins",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "dina", "send": "POST /v1/organizations/{quarry}/invitations", "body": {"role": "member", "email": "hana@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"login": "hana"},
+        {"as": "hana", "send": "GET /v1/organizations/{quarry}", "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"as": "hana", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"id": "{quarry}", "role": "member"}}},
+        {"as": "hana", "send": "GET /v1/organizations", "isolated_from": ["harbor"], "expect": {"status": 200, "body": {"items": [{"id": "{quarry}"}]}}}
+      ]
+    },
+    {
+      "id": "iam.recipients.address-has-changed",
+      "title": "Only the address that the provider confirmed at this login counts",
+      "rule": "docs/architecture/identity-and-access.md#invitations",
+      "steps": [
+        {"as": "dina", "send": "POST /v1/organizations/{quarry}/invitations", "body": {"role": "member", "email": "hana@example.com"}, "save": "invitation", "expect": {"status": 201}},
+        {"login": "hana", "claims": {"email": "hana@elsewhere.example"}},
+        {"as": "hana", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "isolated_from": ["quarry"], "expect": {"refused": true}},
+        {"login": "hana"},
+        {"as": "hana", "send": "POST /v1/invitations/accept", "body": {"token": "{invitation.token}"}, "expect": {"status": 200, "body": {"role": "member"}}}
+      ]
+    }
+  ]
+}

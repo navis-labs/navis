@@ -1,0 +1,70 @@
+{
+  "layer": "iam",
+  "capability": "identity",
+  "scenarios": [
+    {
+      "id": "iam.identity.first-login",
+      "title": "The first login creates a person, who belongs to no organization",
+      "rule": "docs/architecture/identity-and-access.md#identity-and-access",
+      "steps": [
+        {"login": "noor"},
+        {"as": "noor", "send": "GET /v1/me", "expect": {"status": 200, "body": {"display_name": "Noor Siddiqui", "credential": null}}},
+        {"as": "noor", "send": "GET /v1/organizations", "isolated_from": ["northwind", "contoso", "riverside", "atelier"], "expect": {"status": 200, "body": {"items": [], "next": null}}}
+      ]
+    },
+    {
+      "id": "iam.identity.returning-login",
+      "title": "The same person at the provider is the same human here, with the same organizations",
+      "rule": "docs/architecture/identity-and-access.md#login",
+      "steps": [
+        {"login": "mei"},
+        {"as": "mei", "send": "GET /v1/me", "expect": {"status": 200, "body": {"id": "{mei}", "display_name": "Mei Tanaka"}}},
+        {"as": "mei", "send": "GET /v1/organizations", "expect": {"status": 200, "body": {"items": [{"id": "{northwind}", "role": "member"}]}}}
+      ]
+    },
+    {
+      "id": "iam.identity.email-does-not-link",
+      "title": "Someone with the email address of a member gets none of that member's access",
+      "rule": "docs/architecture/identity-and-access.md#login",
+      "steps": [
+        {"login": "noor", "claims": {"email": "priya@example.com"}},
+        {"as": "noor", "send": "GET /v1/organizations", "isolated_from": ["northwind"], "expect": {"status": 200, "body": {"items": []}}},
+        {"as": "noor", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 403, "code": "organization_access_denied"}}
+      ]
+    },
+    {
+      "id": "iam.identity.one-contract",
+      "title": "A session, a human's credential and an agent are described in one form",
+      "rule": "docs/architecture/clients.md#one-identity-contract",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "tomas", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{tomas}", "type": "human", "display_name": "Tomás Oliveira", "access": null}}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "laptop", "expect": {"status": 201, "body": {"permissions": ["organization:read"], "is_active": true}}},
+        {"as": "laptop", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{tomas}", "type": "human", "access": {"organization_id": "{northwind}", "role": "admin", "permissions": ["organization:read"], "credential_id": "{laptop}"}}}},
+        {"as": "release_agent", "send": "GET /v1/identity", "expect": {"status": 200, "body": {"id": "{release_agent}", "type": "agent", "display_name": "Release Assistant", "access": {"organization_id": "{northwind}", "role": null, "permissions": ["organization:read", "members:read"]}}}}
+      ]
+    },
+    {
+      "id": "iam.identity.nobody",
+      "title": "Without an identity nothing about people or organizations is available",
+      "rule": "docs/architecture/identity-and-access.md#from-a-request-to-a-query",
+      "steps": [
+        {"as": "nobody", "send": "GET /v1/me", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "nobody", "send": "GET /v1/identity", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "nobody", "send": "GET /v1/organizations", "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "nobody", "send": "GET /v1/organizations/{northwind}", "isolated_from": ["northwind"], "expect": {"status": 401, "code": "authentication_required"}},
+        {"as": "nobody", "send": "GET /v1/agents/me", "expect": {"status": 401, "code": "invalid_credential"}}
+      ]
+    },
+    {
+      "id": "iam.identity.logout",
+      "title": "Logging out ends the session",
+      "rule": "docs/architecture/identity-and-access.md#login",
+      "steps": [
+        {"as": "mei", "send": "GET /v1/me", "expect": {"status": 200, "body": {"id": "{mei}"}}},
+        {"as": "mei", "send": "POST /v1/auth/logout", "expect": {"status": 204}},
+        {"as": "mei", "send": "GET /v1/me", "expect": {"status": 401, "code": "authentication_required"}}
+      ]
+    }
+  ]
+}

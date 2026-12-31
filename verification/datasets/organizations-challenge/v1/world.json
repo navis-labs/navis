@@ -1,0 +1,42 @@
+{
+  "people": {
+    "olivia": {"name": "Olivia Brandt"},
+    "omar": {"name": "Omar Haidari"},
+    "ana": {"name": "Ana Sousa"},
+    "ben": {"name": "Ben Achterberg"},
+    "carl": {"name": "Carl Nyström"},
+    "dina": {"name": "Dina Kowalczyk"},
+    "eve": {"name": "Eve Laurent"},
+    "faye": {"name": "Faye O'Connell"},
+    "gus": {"name": "Gus Papadakis"},
+    "hana": {"name": "Hana Suzuki", "has_account": false}
+  },
+  "organizations": {
+    "harbor": {
+      "name": "Harbor Health Network",
+      "kind": "shared",
+      "about": "A hospital group with two owners, two admins and people who also work elsewhere",
+      "members": {"olivia": "owner", "omar": "owner", "ana": "admin", "ben": "admin", "carl": "member", "dina": "member", "eve": "member"},
+      "agents": {
+        "intake_agent": {"name": "Intake Assistant", "registered_by": "ana", "permissions": ["organization:read", "members:read"]},
+        "report_agent": {"name": "Weekly Reporter", "registered_by": "ben", "permissions": ["organization:read"]}
+      }
+    },
+    "quarry": {
+      "name": "Quarry Logistics",
+      "kind": "shared",
+      "about": "A haulier with a single owner. Three of its four people also belong to Harbor, with other roles",
+      "members": {"carl": "owner", "dina": "admin", "ana": "member", "faye": "member"},
+      "agents": {
+        "route_agent": {"name": "Route Planner", "registered_by": "dina", "permissions": ["members:read"]}
+      }
+    },
+    "studio": {
+      "name": "Laurent Ceramics",
+      "kind": "personal",
+      "about": "The personal organization of someone who also works at Harbor",
+      "members": {"eve": "owner"},
+      "agents": {}
+    }
+  }
+}

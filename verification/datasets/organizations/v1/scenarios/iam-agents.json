@@ -1,0 +1,146 @@
+{
+  "layer": "iam",
+  "capability": "agents",
+  "scenarios": [
+    {
+      "id": "iam.agents.hired-by-an-admin",
+      "title": "An admin registers an agent and gives it a credential, with which it reads",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/agents", "body": {"name": "Support Triage", "permissions": ["organization:read", "members:read"]}, "save": "triage", "expect": {"status": 201, "body": {"name": "Support Triage", "status": "active", "sponsor_id": "{tomas}", "created_by": "{tomas}", "permissions": ["organization:read", "members:read"]}}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/agents/{triage}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "triage_key", "expect": {"status": 201, "body": {"permissions": ["organization:read"], "issued_by": "{tomas}", "is_active": true}}},
+        {"as": "triage_key", "send": "GET /v1/agents/me", "expect": {"status": 200, "body": {"id": "{triage}", "name": "Support Triage", "organization_id": "{northwind}", "permissions": ["organization:read"]}}},
+        {"as": "triage_key", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"name": "Northwind Labs", "role": null}}},
+        {"as": "triage_key", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.agents.reads-what-it-is-allowed",
+      "title": "Two agents of one organization differ only in what they were allowed",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}/members", "isolated_from": ["contoso", "riverside", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{priya}"}, {"id": "{tomas}"}, {"id": "{mei}"}, {"id": "{arjun}"}, {"id": "{nadia}"}]}}},
+        {"as": "status_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200, "body": {"name": "Northwind Labs"}}},
+        {"as": "status_agent", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.agents.manage-nothing",
+      "title": "An agent cannot change the organization, its people, other agents or itself",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "release_agent", "send": "PATCH /v1/organizations/{northwind}", "body": {"name": "Changed"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "PATCH /v1/organizations/{northwind}/members/{mei}", "body": {"role": "admin"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "POST /v1/organizations/{northwind}/invitations", "body": {"role": "member", "user_id": "{viktor}"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "PATCH /v1/organizations/{northwind}/agents/{status_agent}", "body": {"status": "suspended"}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "POST /v1/organizations/{northwind}/agents/{release_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "POST /v1/organizations", "body": {"kind": "shared", "name": "Agent Co"}, "expect": {"status": 401, "code": "authentication_required"}}
+      ]
+    },
+    {
+      "id": "iam.agents.credential-within-the-agent",
+      "title": "A credential cannot allow more than its agent, and an agent has at most two",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/agents/{status_agent}/credentials", "body": {"permissions": ["members:read"], "expires_in_seconds": 3600}, "expect": {"status": 409, "code": "scope_exceeded"}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/agents/{status_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"status": 201}},
+        {"as": "priya", "send": "POST /v1/organizations/{northwind}/agents/{status_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"status": 409, "code": "credential_limit_reached"}}
+      ]
+    },
+    {
+      "id": "iam.agents.reduced-permissions",
+      "title": "Taking a permission from an agent takes it from its credentials at once",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 200}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/agents/{release_agent}", "body": {"permissions": ["organization:read"]}, "expect": {"status": 200, "body": {"permissions": ["organization:read"]}}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.agents.suspension-ends-credentials",
+      "title": "A suspended agent stops at once, and needs a new credential after it returns",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/agents/{release_agent}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/agents/{release_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "expect": {"status": 409, "code": "agent_suspended"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/agents/{release_agent}", "body": {"status": "active"}, "expect": {"status": 200, "body": {"status": "active"}}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/agents/{release_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "new_key", "expect": {"status": 201}},
+        {"as": "new_key", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.agents.revoked-credential",
+      "title": "Revoking one credential of an agent leaves the other",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "tomas", "send": "POST /v1/organizations/{northwind}/agents/{release_agent}/credentials", "body": {"permissions": ["organization:read"], "expires_in_seconds": 3600}, "save": "second_key", "expect": {"status": 201}},
+        {"as": "tomas", "send": "DELETE /v1/organizations/{northwind}/agents/{release_agent}/credentials/{second_key}", "expect": {"status": 204}},
+        {"as": "second_key", "send": "GET /v1/agents/me", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "release_agent", "send": "GET /v1/agents/me", "expect": {"status": 200, "body": {"id": "{release_agent}"}}}
+      ]
+    },
+    {
+      "id": "iam.agents.members-only-see-them",
+      "title": "A member sees the agents but neither manages them nor sees their credentials",
+      "rule": "docs/architecture/identity-and-access.md#model",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/agents", "isolated_from": ["contoso"], "expect": {"status": 200, "body": {"items": [{"id": "{release_agent}", "name": "Release Assistant"}, {"id": "{status_agent}", "name": "Status Page Agent"}]}}},
+        {"as": "mei", "send": "POST /v1/organizations/{northwind}/agents", "body": {"name": "My Agent", "permissions": []}, "expect": {"status": 403, "code": "permission_denied"}},
+        {"as": "mei", "send": "GET /v1/organizations/{northwind}/agents/{release_agent}/credentials", "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.agents.issuer-suspended",
+      "title": "When the issuer is suspended, the credentials they issued end and the agent stays",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{tomas}", "body": {"status": "suspended"}, "expect": {"status": 200, "body": {"status": "suspended"}}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 401, "code": "invalid_credential"}},
+        {"as": "status_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}},
+        {"as": "priya", "send": "GET /v1/organizations/{northwind}/agents/{release_agent}", "expect": {"status": 200, "body": {"status": "active", "sponsor_id": "{tomas}"}}}
+      ]
+    },
+    {
+      "id": "iam.agents.issuer-demoted",
+      "title": "When the issuer is only demoted, the credentials they issued continue",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "priya", "send": "PATCH /v1/organizations/{northwind}/members/{tomas}", "body": {"role": "member"}, "expect": {"status": 200}},
+        {"as": "release_agent", "send": "GET /v1/organizations/{northwind}", "expect": {"status": 200}}
+      ]
+    },
+    {
+      "id": "iam.agents.sponsor",
+      "title": "Only an active member can be responsible for an agent, without lending it any right",
+      "rule": "docs/architecture/identity-and-access.md#agents",
+      "setup": ["agents"],
+      "steps": [
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/agents/{status_agent}", "body": {"sponsor_id": "{viktor}"}, "expect": {"status": 409, "code": "sponsor_not_eligible"}},
+        {"as": "tomas", "send": "PATCH /v1/organizations/{northwind}/agents/{status_agent}", "body": {"sponsor_id": "{mei}"}, "expect": {"status": 200, "body": {"sponsor_id": "{mei}", "created_by": "{priya}"}}},
+        {"as": "status_agent", "send": "GET /v1/organizations/{northwind}/members", "expect": {"status": 403, "code": "permission_denied"}}
+      ]
+    },
+    {
+      "id": "iam.agents.none-needed",
+      "title": "An organization works without any agent",
+      "rule": "docs/architecture/identity-and-access.md#what-comes-later-and-where-it-fits",
+      "steps": [
+        {"as": "leila", "send": "GET /v1/organizations/{riverside}/agents", "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "leila", "send": "GET /v1/organizations/{riverside}/members", "isolated_from": ["contoso", "atelier"], "expect": {"status": 200, "body": {"items": [{"id": "{amara}", "role": "owner"}, {"id": "{nadia}", "role": "admin"}, {"id": "{leila}", "role": "member"}, {"id": "{samuel}", "role": "member"}]}}}
+      ]
+    }
+  ]
+}

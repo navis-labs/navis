@@ -1,0 +1,21 @@
+{
+  "layer": "platform",
+  "capability": "input",
+  "scenarios": [
+    {
+      "id": "platform.input.01",
+      "title": "IDs, columns and permissions of the source mean nothing here, and are refused",
+      "rule": "docs/architecture/system-overview.md#platformerrors-error-contract",
+      "steps": [
+        {"as": "p022", "send": "GET /v1/organizations/4", "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "GET /v1/organizations/00000000-0000-4000-8000-000000000004", "expect": {"refused": true}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}/members/22", "body": {"role": "admin"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "member", "user_id": "22"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/invitations", "body": {"role": "manager", "user_id": "{p022}"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "PATCH /v1/organizations/{c04}", "body": {"name": "Company", "PERSON_ROLLUP_1": "2"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/credentials", "body": {"permissions": ["PERMGROUP_1"], "expires_in_seconds": 3600}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "p022", "send": "POST /v1/organizations/{c04}/agents", "body": {"name": "Importer", "permissions": ["SYSTEM_SUPPORT_1"]}, "expect": {"status": 422, "code": "validation_error"}}
+      ]
+    }
+  ]
+}

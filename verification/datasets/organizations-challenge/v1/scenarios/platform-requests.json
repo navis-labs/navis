@@ -1,0 +1,54 @@
+{
+  "layer": "platform",
+  "capability": "requests",
+  "scenarios": [
+    {
+      "id": "platform.requests.pages",
+      "title": "A page has at most as many entries as asked for, and foreign or late positions show nothing",
+      "rule": "docs/architecture/identity-and-access.md#organizations-and-members",
+      "steps": [
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?limit=2", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"items": [{}, {}]}}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?limit=100", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"items": [{"id": "{olivia}"}, {"id": "{omar}"}, {"id": "{ana}"}, {"id": "{ben}"}, {"id": "{carl}"}, {"id": "{dina}"}, {"id": "{eve}"}], "next": null}}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?after=ffffffff-ffff-4fff-bfff-ffffffffffff", "expect": {"status": 200, "body": {"items": [], "next": null}}},
+        {"as": "carl", "send": "GET /v1/organizations?limit=1", "expect": {"status": 200, "body": {"items": [{}]}}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?limit=101", "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?limit=0", "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}/members?after=next", "expect": {"status": 422, "code": "validation_error"}}
+      ]
+    },
+    {
+      "id": "platform.requests.malformed",
+      "title": "Malformed IDs, unknown fields and unknown values are refused, and change nothing",
+      "rule": "docs/architecture/system-overview.md#platformerrors-error-contract",
+      "steps": [
+        {"as": "olivia", "send": "GET /v1/organizations/harbor", "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "boss"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}/members/{eve}", "body": {"role": "admin", "organization_id": "{quarry}"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "Changed", "kind": "personal"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": ""}, "expect": {"status": 422, "code": "validation_error"}},
+        {"as": "nobody", "send": "GET /v1/unknown", "expect": {"status": 404, "code": "not_found"}}
+      ]
+    },
+    {
+      "id": "platform.requests.names",
+      "title": "Long names and names in any script are stored as they were sent",
+      "rule": "docs/architecture/system-overview.md#platformerrors-error-contract",
+      "steps": [
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "expect": {"status": 200, "body": {"name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}},
+        {"as": "olivia", "send": "PATCH /v1/organizations/{harbor}", "body": {"name": "Häfen & Søn 株式会社"}, "expect": {"status": 200}},
+        {"as": "carl", "send": "GET /v1/organizations/{harbor}", "expect": {"status": 200, "body": {"name": "Häfen & Søn 株式会社"}}}
+      ]
+    },
+    {
+      "id": "platform.requests.directory-without-addresses",
+      "title": "The directory and one's own identity show no email address",
+      "rule": "docs/architecture/system-overview.md#platformerrors-error-contract",
+      "steps": [
+        {"as": "dina", "send": "GET /v1/organizations/{harbor}/members", "isolated_from": ["quarry"], "expect": {"status": 200, "body": {"items": [{"id": "{olivia}"}, {"id": "{omar}"}, {"id": "{ana}"}, {"id": "{ben}"}, {"id": "{carl}"}, {"id": "{dina}"}, {"id": "{eve}"}]}, "absent": ["@"]}},
+        {"as": "dina", "send": "GET /v1/me", "expect": {"status": 200, "body": {"id": "{dina}"}, "absent": ["@"]}},
+        {"as": "nobody", "send": "POST /v1/auth/logout", "expect": {"status": 204}}
+      ]
+    }
+  ]
+}
