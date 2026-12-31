@@ -17,7 +17,8 @@ def test_benchmark_credentials_are_ephemeral_and_piped(tmp_path: Path) -> None:
     calls = zip(run.call_args_list, (first, second), ("first", "second"), strict=True)
     for call, cluster, name in calls:
         credential = urlsplit(cluster.url("postgres")).password
-        assert credential is not None and len(credential) == 64
+        assert credential is not None
+        assert len(credential) == 64
         assert call.kwargs["input"] == credential + "\n"
         assert call.kwargs["text"] is True
         assert "/dev/stdin" in call.args[0]
