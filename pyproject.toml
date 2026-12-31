@@ -87,6 +87,7 @@ ignore = ["A005", "ARG003"]
 # What these print is their purpose.
 "src/navis/app/admin.py" = ["T20"]
 "packages/cli/src/navis_cli/main.py" = ["T20"]
+"packages/sdk/examples/**" = ["T20"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["navis", "navis_cli", "navis_sdk", "tests", "verification"]

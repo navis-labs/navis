@@ -23,3 +23,7 @@ with Navis("https://navis.example.com", os.environ["MY_NAVIS_CREDENTIAL"]) as na
   is the server's OpenAPI document, which is independent of Python.
 
 A client can be shared between threads. Close it, or use `with`.
+
+A runnable example that reads the server and credential from the environment, shows whether
+the credential belongs to a human or an agent, and handles refusals without printing the
+credential is in [`examples/identity.py`](examples/identity.py).
