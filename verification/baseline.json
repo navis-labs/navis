@@ -9,6 +9,7 @@
     "tests.architecture.test_boundaries.test_the_source_tree_follows_every_contract": 1
   },
   "unit": {
+    "tests.unit.test_benchmark_credentials.test_benchmark_credentials_are_ephemeral_and_piped": 1,
     "tests.unit.test_cli.test_a_credential_is_kept_in_the_keyring": 1,
     "tests.unit.test_cli.test_a_credential_is_never_sent_to_an_unsafe_address": 7,
     "tests.unit.test_cli.test_a_login_that_fails_stores_nothing": 4,
