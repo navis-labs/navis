@@ -26,4 +26,5 @@ A client can be shared between threads. Close it, or use `with`.
 
 A runnable example that reads the server and credential from the environment, shows whether
 the credential belongs to a human or an agent, and handles refusals without printing the
-credential is in [`examples/identity.py`](examples/identity.py).
+credential is in [`examples/identity.py`](examples/identity.py). Reading the organization
+there needs the `organization:read` permission.

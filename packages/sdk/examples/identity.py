@@ -3,20 +3,25 @@
 Setup, from the repository root:
 
 1. Install the locked dependencies: ``uv sync --locked``
-2. Put the server and your credential in the environment. Use a secret manager or
-   your shell's way of reading a secret without echoing it; never commit a
-   credential, paste it into source code, or print it:
+2. Put the server in the environment, and read the credential without echoing
+   it, so it never lands in your shell history. Never commit a credential,
+   paste it into source code, or print it:
 
        export NAVISLABS_SERVER="https://navis.example.com"
-       export NAVISLABS_CREDENTIAL="navis_..."  # your own credential
+       read -r -s -p "NavisLabs credential: " NAVISLABS_CREDENTIAL; echo
+       export NAVISLABS_CREDENTIAL
+
+   A secret manager that injects the variable works just as well.
 
 3. Run the example: ``uv run python packages/sdk/examples/identity.py``
 
 The same code works for both kinds of credential. A human credential reports the
 human, their role in its one organization, and what both allow. An agent
 credential reports the agent itself -- never its sponsor -- with no role, scoped
-to its one organization. The server decides at every request, so this output
-describes the moment it ran, not a permission to keep.
+to its one organization. Reading the organization needs the ``organization:read``
+permission; without it the identity still shows who the credential belongs to,
+but the organization request is refused. The server decides at every request,
+so this output describes the moment it ran, not a permission to keep.
 """
 
 import os
@@ -54,11 +59,18 @@ def main(environment: Mapping[str, str] | None = None) -> int:
     try:
         with Navis(server, credential, timeout=10) as navis:
             identity = navis.identity()
-            organization = navis.organization(identity.access.organization_id)
+            try:
+                organization = navis.organization(identity.access.organization_id)
+            except PermissionDeniedError as error:
+                return _refused(
+                    "The credential was accepted, but reading its organization "
+                    "needs the organization:read permission",
+                    error,
+                )
     except AuthenticationError as error:
         return _refused("The server did not accept this credential", error)
     except PermissionDeniedError as error:
-        return _refused("This credential may not read its identity or organization", error)
+        return _refused("This credential may not read its identity", error)
     except ConfigurationError as error:
         print(f"Configuration problem: {error}", file=sys.stderr)
         return 2

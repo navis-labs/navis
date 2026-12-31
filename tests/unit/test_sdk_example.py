@@ -85,7 +85,7 @@ def test_an_agent_credential_shows_the_agent_with_no_role(
     ("status", "code", "expected"),
     [
         (401, "invalid_credential", "did not accept this credential"),
-        (403, "permission_denied", "may not read its identity or organization"),
+        (403, "permission_denied", "may not read its identity"),
     ],
 )
 def test_a_refusal_is_explained_without_the_credential(
@@ -121,3 +121,30 @@ def test_missing_environment_names_what_to_set(
     shown = capsys.readouterr()
     assert "NAVISLABS_" in shown.err
     assert TOKEN not in shown.out + shown.err
+
+
+def test_identity_without_organization_read_is_refused_safely(
+    answer: tuple[str, type[Answer]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    server, handler = answer
+    handler.headers_sent = {"X-Request-ID": "request-2"}
+    handler.answers = {
+        "/v1/identity": (200, json.dumps(identity()).encode()),
+        f"/v1/organizations/{UUID(int=2)}": (
+            403,
+            json.dumps({"code": "permission_denied", "detail": f"No: Bearer {TOKEN}"}).encode(),
+        ),
+    }
+
+    assert example.main(environment(server)) == 1
+
+    shown = capsys.readouterr()
+    assert "credential was accepted" in shown.err
+    assert "organization:read" in shown.err
+    assert "permission_denied" in shown.err
+    assert "request-2" in shown.err
+    assert TOKEN not in shown.out + shown.err
+    assert [path for path, _ in handler.seen] == [
+        "/v1/identity",
+        f"/v1/organizations/{UUID(int=2)}",
+    ]

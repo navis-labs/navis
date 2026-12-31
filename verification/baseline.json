@@ -161,6 +161,7 @@
     "tests.unit.test_sdk_example.test_a_human_credential_shows_the_human_and_their_role": 1,
     "tests.unit.test_sdk_example.test_a_refusal_is_explained_without_the_credential": 2,
     "tests.unit.test_sdk_example.test_an_agent_credential_shows_the_agent_with_no_role": 1,
+    "tests.unit.test_sdk_example.test_identity_without_organization_read_is_refused_safely": 1,
     "tests.unit.test_sdk_example.test_missing_environment_names_what_to_set": 3,
     "tests.unit.test_settings.test_a_client_secret_alone_is_a_mistake": 1,
     "tests.unit.test_settings.test_a_database_name_is_required": 2,
