@@ -4,10 +4,9 @@
     uv run python -m verification.baseline --accept-removals   # after removing or renaming some
     uv run python -m verification.baseline --check
 
-The private CI reference decides which suites exist and which files belong to them. The baseline adds
-the test functions of each suite and their number of cases, so that a test cannot disappear without a line
-in the diff that a reviewer sees, and an update refuses to drop one unless told to. Nothing is
-executed and no database is needed.
+The private CI reference defines the suites and their files. The baseline records test functions
+and their case counts, so that a test cannot disappear without a visible diff. An update refuses
+to drop a test unless told to. Nothing is executed and no database is needed.
 """
 
 import argparse
