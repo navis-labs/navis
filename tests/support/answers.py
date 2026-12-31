@@ -13,6 +13,8 @@ class Answer(BaseHTTPRequestHandler):
 
     seen: list[tuple[str, str | None]]
     status, body = 200, b"{}"
+    # Per-path answers, for a client that asks more than one question.
+    answers: dict[str, tuple[int, bytes]]
     headers_sent: dict[str, str]
     silence: threading.Event | None = None  # do not answer before it is set
 
@@ -20,11 +22,12 @@ class Answer(BaseHTTPRequestHandler):
         self.seen.append((self.path, self.headers["Authorization"]))
         if self.silence is not None:
             self.silence.wait(20)
-        self.send_response(self.status)
-        for name, value in ({"Content-Length": str(len(self.body))} | self.headers_sent).items():
+        status, body = self.answers.get(self.path, (self.status, self.body))
+        self.send_response(status)
+        for name, value in ({"Content-Length": str(len(body))} | self.headers_sent).items():
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(self.body)
+        self.wfile.write(body)
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Quiet."""
@@ -36,7 +39,7 @@ class _Server(ThreadingHTTPServer):
 
 @contextmanager
 def answering() -> Generator[tuple[str, type[Answer]]]:
-    handler = type("Handler", (Answer,), {"seen": [], "headers_sent": {}})
+    handler = type("Handler", (Answer,), {"seen": [], "answers": {}, "headers_sent": {}})
     with _Server(("127.0.0.1", 0), handler) as server:
         threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
         yield f"http://127.0.0.1:{server.server_port}", handler
@@ -56,4 +59,14 @@ def identity(**changes: Any) -> dict[str, Any]:
             "credential_id": str(UUID(int=3)),
             "expires_at": "2030-01-01T00:00:00Z",
         },
+    } | changes
+
+
+def organization(**changes: Any) -> dict[str, Any]:
+    """What GET /v1/organizations/{id} answers."""
+    return {
+        "id": str(UUID(int=2)),
+        "kind": "shared",
+        "name": "Example Company",
+        "role": "owner",
     } | changes
