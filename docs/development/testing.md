@@ -200,6 +200,33 @@ uv run python -m verification.benchmark
 BENCHMARK_RESULTS=/tmp/benchmark.json uv run --env-file .env pytest tests/integration/test_benchmark.py
 ```
 
+**Reading one scenario in the evidence**
+
+**Illustration only.** These invented outcomes are not a run. A scenario is a sequence of steps.
+Each request with an expected outcome contributes one check. For example,
+`platform.service.healthy` has two checks. Here is a fragment of the `scenarios` object:
+
+```json
+{
+  "platform.service.healthy": [
+    {"expected": "200", "actual": "200"},
+    {"expected": "200", "actual": "503", "problems": ["the status or code differs"]}
+  ]
+}
+```
+
+Read the second row before diagnosing the result. The rule called for 200 and the recorded
+response was 503. That is evidence of a failed check. If the array ended after the first row,
+the report would say `stopped after 1 checks`. There would be no evidence of a second response.
+In both examples only one of two checks matches and the scenario does not pass. Missing checks
+stay in the denominator. If the entire report says `There is no usable result.`, first check
+the evidence file and dataset version and digest. There is no score to interpret.
+
+A complete match demonstrates conformance to the checked rules for this synthetic world.
+It does not estimate how often real customers get the right result. Contributor CI runs unit
+and architecture tests, including checks on the benchmark code. It does not run the full
+Neon integration suite or the organization benchmark against the application.
+
 **When a check differs**, first decide which side is wrong. Fix the application if it breaks a documented rule. Change an
 expectation only if the rule itself was read wrongly or has changed, never to match what the application answers. Every
 change needs a new `version` and `digest` in `dataset.json`, so it is visible in the review.
