@@ -16,6 +16,7 @@
 From the cloned repository root (install [uv](https://docs.astral.sh/uv/) first):
 
 ```bash
+uv python install 3.14
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
@@ -26,6 +27,9 @@ uv run pytest tests/unit tests/architecture
 These checks do not require database credentials or a live Neon project. For changes that affect
 database behavior, use the isolated development setup below, or explain which integration
 checks you could not run. Never weaken tests to obtain a passing result.
+
+See the [Fedora database-free setup verification](docs/development/contributor-setup-verification.md)
+for a recorded contributor run.
 
 ## Setup for the running backend
 
